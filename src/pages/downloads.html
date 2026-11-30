@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="page.downloads">Downloads</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/lists.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/downloads.js" defer></script>
+</head>
+<body>
+  <!-- Downloads des Cubiq Browsers. Texte kommen aus downloads.js (Deutsch/Englisch), Daten über window.cubiq. -->
+  <div class="lp-backdrop cube-bg" aria-hidden="true"></div>
+
+  <header class="lp-top">
+    <div class="lp-top-inner">
+      <div class="lp-brand">
+        <img src="cubiq://res/logo-64.png" width="36" height="36" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="page.downloads">Downloads</h1>
+        </div>
+      </div>
+      <div class="lp-tools">
+        <div class="lp-search" role="search">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input" id="search" type="text" maxlength="200" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" enterkeyhint="search"
+                 data-i18n-placeholder="dlp.search" data-i18n-aria="dlp.search" placeholder="Downloads durchsuchen">
+          <button class="btn-icon lp-search-clear" id="search-clear" type="button" hidden
+                  data-i18n-title="dlp.searchClear" data-i18n-aria="dlp.searchClear">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <button class="btn" id="clear" type="button" disabled data-i18n-title="dlp.clearHint">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"/></svg>
+          <span data-i18n="dlp.clear">Liste leeren</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="lp">
+    <p class="lp-summary" id="summary" role="status"></p>
+    <p class="lp-alert" id="alert" role="alert" hidden></p>
+
+    <div class="lp-body">
+      <!-- Liste, von downloads.js gefüllt -->
+      <ul class="card lp-list" id="list" hidden data-i18n-aria="page.downloads"></ul>
+    </div>
+
+    <div class="lp-empty" id="empty" hidden>
+      <div class="lp-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"/></svg></div>
+      <h2 class="lp-empty-title" data-i18n="dl.empty">Noch keine Downloads.</h2>
+      <p class="lp-empty-text" data-i18n="dlp.emptyText">Dateien, die du herunterlädst, erscheinen hier – mit Fortschritt und einem Knopf zum Öffnen.</p>
+    </div>
+
+    <div class="lp-empty" id="none" hidden>
+      <div class="lp-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-search"/></svg></div>
+      <h2 class="lp-empty-title" data-i18n="dlp.noneTitle">Nichts gefunden</h2>
+      <p class="lp-empty-text" id="none-text"></p>
+      <button class="btn" id="none-reset" type="button" data-i18n="dlp.resetSearch">Suche zurücksetzen</button>
+    </div>
+  </main>
+
+  <div class="toast lp-toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

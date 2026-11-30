@@ -1,0 +1,344 @@
+'use strict';
+// Verbindung Oberfläche ↔ Hauptprozess und die Schnittstelle für interne Seiten (cubiq://).
+// Jede Nachricht wird geprüft: Oberflächen-Befehle nur von der Oberfläche, Seiten-Befehle nur von cubiq://-Seiten.
+
+const { ipcMain, app, dialog, safeStorage, shell, webContents } = require('electron');
+const data = require('./data');
+const shield = require('./shield');
+const vpn = require('./vpn');
+const { Vpn } = require('./vpn');
+const downloads = require('./downloads');
+const sessions = require('./sessions');
+const win = require('./window');
+const engines = require('../shared/engines');
+
+function fromUi(event) {
+  const entry = win.fromWebContents(event.sender);
+  return entry && entry.ui && event.senderFrame === event.sender.mainFrame ? entry.win : null;
+}
+
+function fromInternal(event) {
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame || !frame.url.startsWith('cubiq://')) return null;
+  return win.fromWebContents(event.sender);
+}
+
+// ------------------------------------------------------------- Zugangsschlüssel verschlüsselt speichern
+
+function encrypt(token) {
+  if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(token).toString('base64');
+  return 'raw:' + Buffer.from(token).toString('base64');
+}
+
+function decrypt(stored) {
+  if (!stored) return '';
+  if (stored.startsWith('enc:')) {
+    try {
+      return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
+    } catch {
+      return '';
+    }
+  }
+  if (stored.startsWith('raw:')) return Buffer.from(stored.slice(4), 'base64').toString();
+  return '';
+}
+
+function serverById(id) {
+  const s = data.getSettings().vpnServers.find((x) => x.id === id);
+  return s ? { ...s, token: decrypt(s.token) } : null;
+}
+
+async function vpnSetEnabled(enabled) {
+  const s = data.getSettings();
+  if (enabled) {
+    const id = s.vpnServer || s.vpnServers[0]?.id;
+    const server = id && serverById(id);
+    if (!server) {
+      // Kein (lesbarer) Server mehr da: VPN sauber ausschalten, statt alles zu blockieren.
+      if (s.vpnEnabled) {
+        data.setSetting('vpnEnabled', false);
+        vpn.disconnect();
+        await sessions.applyProxyAll();
+      }
+      return { ok: false, error: 'no-server' };
+    }
+    data.setSetting('vpnServer', server.id);
+    data.setSetting('vpnEnabled', true);
+    await vpn.connect(server);
+  } else {
+    data.setSetting('vpnEnabled', false);
+    vpn.disconnect();
+  }
+  await sessions.applyProxyAll();
+  for (const wc of webContents.getAllWebContents()) {
+    if (!wc.isDestroyed()) wc.setWebRTCIPHandlingPolicy(webrtcPolicy());
+  }
+  return { ok: true, status: vpn.status() };
+}
+
+// Mit VPN: WebRTC nur über den Proxy (kein UDP am Tunnel vorbei). Ohne: nur die öffentliche Adresse, keine internen.
+function webrtcPolicy() {
+  return data.getSettings().vpnEnabled ? 'disable_non_proxied_udp' : 'default_public_interface_only';
+}
+
+async function vpnSelect(id) {
+  if (!serverById(id)) return { ok: false };
+  data.setSetting('vpnServer', id);
+  if (data.getSettings().vpnEnabled) await vpn.connect(serverById(id));
+  return { ok: true };
+}
+
+function normalizeServerUrl(url) {
+  let u = (url || '').trim();
+  if (!u) throw new Error('bad-url');
+  if (!/^[a-z]+:\/\//i.test(u)) u = `wss://${u}`;
+  const parsed = new URL(u);
+  if (parsed.protocol === 'https:') parsed.protocol = 'wss:';
+  if (parsed.protocol === 'http:') parsed.protocol = 'ws:';
+  if (!/^wss?:$/.test(parsed.protocol)) throw new Error('bad-url');
+  if (parsed.protocol === 'ws:' && !shield.isLocalHost(parsed.hostname)) throw new Error('insecure');
+  return parsed.toString().replace(/\/$/, '');
+}
+
+async function checkIp() {
+  const text = await sessions.fetchText('https://api.ipify.org?format=json', { timeout: 10000 });
+  return JSON.parse(text).ip;
+}
+
+// ------------------------------------------------------------- Suchvorschläge
+
+let suggestSeq = 0;
+async function suggestions(input) {
+  const q = (input || '').trim();
+  const local = data.localSuggestions(q, 4);
+  const s = data.getSettings();
+  const seq = ++suggestSeq;
+  let remote = [];
+  if (q && s.searchSuggestions && !/^[a-z]+:\/\//i.test(q) && q.length < 120) {
+    const engine = engines[s.searchEngine] || engines.duckduckgo;
+    try {
+      const text = await sessions.fetchText(engine.suggest.replace('{q}', encodeURIComponent(q)), { timeout: 2500 });
+      if (seq !== suggestSeq) return null;
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) && Array.isArray(parsed[1]) ? parsed[1] : Array.isArray(parsed) ? parsed.map((x) => x.phrase || x) : [];
+      remote = list.filter((x) => typeof x === 'string' && x.toLowerCase() !== q.toLowerCase()).slice(0, 6);
+    } catch {
+      remote = [];
+    }
+  }
+  return { input: q, local, remote };
+}
+
+// ------------------------------------------------------------- Interne Seiten
+
+const internalApi = {
+  'settings.get': () => data.publicSettings(),
+  'settings.set': (w, key, value) => {
+    const allowed = Object.keys(data.DEFAULT_SETTINGS).filter((k) => !['vpnServers', 'vpnEnabled', 'vpnServer', 'filterListUpdated', 'filterListCount'].includes(k));
+    if (!allowed.includes(key)) throw new Error('not-allowed');
+    data.setSetting(key, value);
+    if (key === 'filterListEnabled') shield.loadList();
+    return data.publicSettings();
+  },
+  'engines.list': () => Object.entries(engines).map(([id, e]) => ({ id, name: e.name })),
+  'history.query': (w, q, limit, offset) => data.queryHistory(String(q || ''), Math.min(Number(limit) || 200, 1000), Number(offset) || 0),
+  'history.remove': (w, id) => data.removeHistory(String(id)),
+  'bookmarks.list': () => data.listBookmarks(),
+  'bookmarks.remove': (w, id) => data.removeBookmark(String(id)),
+  'bookmarks.update': (w, id, patch) => data.updateBookmark(String(id), patch || {}),
+  'bookmarks.add': (w, url, title) => data.addBookmark(String(url), String(title || '')),
+  'shortcuts.list': () => data.listShortcuts(),
+  'shortcuts.add': (w, url, title) => {
+    const resolved = win.resolveInput(String(url));
+    if (!resolved || !/^https?:/.test(resolved)) throw new Error('bad-url');
+    data.addShortcut(resolved, String(title || '').slice(0, 60) || shield.hostOf(resolved).replace(/^www\./, ''));
+    return data.listShortcuts();
+  },
+  'shortcuts.remove': (w, id) => {
+    data.removeShortcut(String(id));
+    return data.listShortcuts();
+  },
+  'stats.get': (w) => ({ ...data.getStats(), private: w.isPrivate }),
+  'vpn.status': () => vpn.status(),
+  'vpn.toggle': (w, on) => vpnSetEnabled(Boolean(on)),
+  'vpn.select': (w, id) => vpnSelect(String(id)),
+  'vpn.add': async (w, server) => {
+    const url = normalizeServerUrl(server?.url);
+    const token = String(server?.token || '').trim();
+    if (token.length < 16) throw new Error('bad-token');
+    const test = await Vpn.test({ url, token });
+    if (!test.ok) return { ok: false, error: test.error };
+    const entry = {
+      id: data.id(),
+      name: String(server?.name || '').trim().slice(0, 60) || decodeURIComponent(test.name || '') || new URL(url).hostname,
+      url,
+      token: encrypt(token),
+      location: test.location ? decodeURIComponent(test.location) : '',
+    };
+    data.setSetting('vpnServers', [...data.getSettings().vpnServers, entry]);
+    if (!data.getSettings().vpnServer) data.setSetting('vpnServer', entry.id);
+    return { ok: true, latency: test.latency };
+  },
+  'vpn.remove': async (w, id) => {
+    const s = data.getSettings();
+    data.setSetting('vpnServers', s.vpnServers.filter((x) => x.id !== id));
+    if (s.vpnServer === id) {
+      data.setSetting('vpnServer', data.getSettings().vpnServers[0]?.id || null);
+      if (s.vpnEnabled) await vpnSetEnabled(false);
+    }
+    return data.publicSettings();
+  },
+  'vpn.test': async (w, id) => {
+    const server = serverById(String(id));
+    if (!server) return { ok: false, error: 'no-server' };
+    return Vpn.test(server);
+  },
+  'vpn.autoConnect': (w, on) => data.setSetting('vpnAutoConnect', Boolean(on)),
+  'vpn.checkIp': async () => {
+    try {
+      return { ok: true, ip: await checkIp(), vpn: data.getSettings().vpnEnabled };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+  'downloads.list': () => downloads.all(),
+  'downloads.action': (w, id, what) => downloads.action(String(id), String(what)),
+  'downloads.clear': () => downloads.clearFinished(),
+  'downloads.chooseDir': async (w) => {
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory', 'createDirectory'] });
+    if (res.canceled || !res.filePaths[0]) return null;
+    data.setSetting('downloadDir', res.filePaths[0]);
+    return res.filePaths[0];
+  },
+  'browsing.clear': async (w, opts) => {
+    const range = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 }[opts?.range];
+    await sessions.clearBrowsingData({
+      history: Boolean(opts?.history),
+      cookies: Boolean(opts?.cookies),
+      cache: Boolean(opts?.cache),
+      sinceMs: range ? Date.now() - range : 0,
+    });
+    return true;
+  },
+  'filterlist.update': async () => {
+    const count = await shield.updateList(sessions.mainSession());
+    return { count, updated: Date.now() };
+  },
+  'app.info': () => ({
+    version: app.getVersion(),
+    chrome: process.versions.chrome,
+    electron: process.versions.electron,
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+    isDefault: app.isDefaultProtocolClient('https'),
+  }),
+  'app.setDefault': () => {
+    app.setAsDefaultProtocolClient('http');
+    app.setAsDefaultProtocolClient('https');
+    // Windows lässt sich den Standardbrowser nicht von Programmen setzen – dort die passende Einstellungsseite öffnen.
+    if (process.platform === 'win32') shell.openExternal('ms-settings:defaultapps').catch(() => {});
+    return app.isDefaultProtocolClient('https');
+  },
+  'error.allowHttp': (w, host, url) => {
+    shield.allowHttp(String(host));
+    const tab = w.tab;
+    if (tab && /^http:\/\//.test(String(url))) {
+      tab.errorUrl = null;
+      tab.view.webContents.loadURL(String(url));
+    }
+  },
+  'error.retry': (w) => {
+    const tab = w.tab;
+    if (tab?.errorUrl) {
+      const url = tab.errorUrl;
+      tab.errorUrl = null;
+      tab.view.webContents.loadURL(url).catch(() => {});
+    }
+  },
+  'nav.open': (w, url, newTab) => {
+    const resolved = win.resolveInput(String(url));
+    if (!resolved) return;
+    if (newTab) w.win.createTab(resolved, { active: false });
+    else w.tab.view.webContents.loadURL(resolved).catch(() => {});
+  },
+  'nav.internal': (w, page) => {
+    if (['settings', 'history', 'bookmarks', 'downloads'].includes(page)) w.win.openInternal(page);
+  },
+};
+
+function register() {
+  ipcMain.handle('internal', async (event, method, ...args) => {
+    const entry = fromInternal(event);
+    if (!entry || !internalApi[method]) throw new Error('not-allowed');
+    const ctx = method.startsWith('error.') || method.startsWith('nav.') ? entry : entry.win;
+    return internalApi[method](ctx, ...args);
+  });
+
+  // ----------------------------------------------------------- Oberfläche
+
+  const on = (channel, fn) =>
+    ipcMain.on(channel, (event, ...args) => {
+      const w = fromUi(event);
+      if (w) fn(w, ...args);
+    });
+  const handle = (channel, fn) =>
+    ipcMain.handle(channel, (event, ...args) => {
+      const w = fromUi(event);
+      if (!w) throw new Error('not-allowed');
+      return fn(w, ...args);
+    });
+
+  on('tab:new', (w, url) => w.createTab(url ? win.resolveInput(url) || win.NEWTAB : win.NEWTAB));
+  on('tab:close', (w, id) => w.closeTab(id));
+  on('tab:activate', (w, id) => w.activate(id));
+  on('tab:move', (w, id, index) => w.moveTab(id, index));
+  on('tab:menu', (w, id) => w.tabMenu(id));
+  on('tab:mute', (w, id) => w.toggleMute(id));
+  on('nav:go', (w, input, newTab) => w.navigate(String(input || ''), { newTab: Boolean(newTab) }));
+  on('nav:action', (w, action) => w.nav(action));
+  on('nav:internal', (w, page) => ['settings', 'history', 'bookmarks', 'downloads'].includes(page) && w.openInternal(page));
+  on('ui:layout', (w, height) => w.setChromeHeight(Number(height) || 0));
+  handle('ui:overlay', (w, open) => w.setOverlay(Boolean(open)));
+  on('ui:focus-page', (w) => w.activeTab()?.view.webContents.focus());
+  on('find:query', (w, text, options) => w.find(String(text || ''), options || {}));
+  on('find:stop', (w) => w.stopFind());
+  on('zoom', (w, dir) => w.zoom(dir));
+  on('bookmark:toggle', (w) => w.toggleBookmark());
+  on('bookmark:open', (w, url, newTab) => w.navigate(String(url), { newTab: Boolean(newTab) }));
+  on('bookmark:remove', (w, id) => data.removeBookmark(String(id)));
+  on('bookmark:move', (w, id, index) => data.moveBookmark(String(id), Number(index)));
+  on('shield:toggle-site', (w) => {
+    const tab = w.activeTab();
+    const host = tab && shield.hostOf(tab.view.webContents.getURL());
+    if (!host) return;
+    shield.toggleSite(host);
+    w.nav('reload');
+  });
+  handle('suggest', (w, input) => suggestions(String(input || '')));
+  handle('vpn:toggle', (w, on) => vpnSetEnabled(Boolean(on)));
+  handle('vpn:select', (w, id) => vpnSelect(String(id)));
+  handle('vpn:check-ip', async () => {
+    try {
+      return { ok: true, ip: await checkIp() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+  on('window:new', (w, isPrivate) => win.openWindow({ isPrivate: Boolean(isPrivate) }));
+  on('window:control', (w, action) => {
+    if (action === 'minimize') w.win.minimize();
+    else if (action === 'maximize') (w.win.isMaximized() ? w.win.unmaximize() : w.win.maximize());
+    else if (action === 'close') w.win.close();
+    else if (action === 'fullscreen') w.win.setFullScreen(!w.win.isFullScreen());
+  });
+  on('app:action', (w, action) => {
+    const tab = w.activeTab();
+    if (action === 'print') tab?.view.webContents.print();
+    else if (action === 'devtools') tab?.view.webContents.toggleDevTools();
+    else if (action === 'quit') app.quit();
+    else if (action === 'save-page' && tab && /^https?:/.test(tab.view.webContents.getURL())) tab.view.webContents.downloadURL(tab.view.webContents.getURL());
+  });
+}
+
+module.exports = { register, vpnSetEnabled, webrtcPolicy, serverById, decrypt };

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self'">
+  <title>Cubiq Browser</title>
+  <link rel="stylesheet" href="../pages/res/cubiq.css">
+  <link rel="stylesheet" href="ui.css">
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/engines.js"></script>
+  <script src="../pages/res/icons.svg.js"></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div id="chrome">
+    <!-- Tab-Leiste -->
+    <div id="tabbar">
+      <div class="traffic-space"></div>
+      <div id="tabs" role="tablist"></div>
+      <button class="btn-icon new-tab" id="new-tab" data-i18n-title="tab.new"><svg class="icon"><use href="#i-plus"/></svg></button>
+      <div class="drag-space"></div>
+      <span class="badge badge-private private-badge" hidden><svg class="icon icon-sm"><use href="#i-mask"/></svg><span data-i18n="ui.private"></span></span>
+      <div class="window-controls">
+        <button data-win="minimize" aria-label="Minimieren"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+        <button data-win="maximize" aria-label="Maximieren"><svg viewBox="0 0 12 12" class="max"><path d="M2.5 2.5h7v7h-7z"/></svg><svg viewBox="0 0 12 12" class="restore"><path d="M2.5 4h5.5v5.5H2.5zM4 4V2.5h5.5V8H8"/></svg></button>
+        <button data-win="close" class="close" aria-label="Schließen"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Werkzeugleiste -->
+    <div id="toolbar">
+      <button class="btn-icon" id="back" data-i18n-title="nav.back"><svg class="icon"><use href="#i-back"/></svg></button>
+      <button class="btn-icon" id="forward" data-i18n-title="nav.forward"><svg class="icon"><use href="#i-forward"/></svg></button>
+      <button class="btn-icon" id="reload" data-i18n-title="nav.reload"><svg class="icon"><use href="#i-reload"/></svg></button>
+
+      <div id="omnibox">
+        <button id="site-button" class="site-button" data-i18n-title="ui.siteInfo"><svg class="icon icon-sm"><use href="#i-search"/></svg></button>
+        <input id="address" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="ui.addressPlaceholder">
+        <span id="zoom-badge" class="zoom-badge" hidden></span>
+        <button id="shield-button" class="shield-button" data-i18n-title="ui.shield">
+          <svg class="icon icon-sm"><use href="#i-shieldCheck"/></svg><span id="shield-count"></span>
+        </button>
+        <button id="star" class="btn-icon star" data-i18n-title="ui.bookmarkPage"><svg class="icon icon-sm"><use href="#i-star"/></svg></button>
+      </div>
+
+      <button id="vpn-button" class="vpn-pill" data-state="off" data-i18n-title="vpn.title">
+        <span class="vpn-dot"></span><span class="vpn-label">VPN</span>
+      </button>
+      <button class="btn-icon" id="downloads-button" data-i18n-title="page.downloads" hidden>
+        <svg class="icon"><use href="#i-download"/></svg>
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/></svg>
+      </button>
+      <button class="btn-icon menu-button" id="menu-button" data-i18n-title="ui.menu"><svg class="icon"><use href="#i-cube"/></svg></button>
+    </div>
+
+    <!-- Lesezeichenleiste -->
+    <div id="bookmarksbar" hidden></div>
+
+    <!-- Suche auf der Seite -->
+    <div id="findbar" hidden>
+      <svg class="icon icon-sm muted"><use href="#i-find"/></svg>
+      <input id="find-input" class="input" type="text" spellcheck="false" data-i18n-placeholder="find.placeholder">
+      <span id="find-count" class="muted"></span>
+      <button class="btn-icon" id="find-prev" data-i18n-title="find.prev"><svg class="icon icon-sm"><use href="#i-up"/></svg></button>
+      <button class="btn-icon" id="find-next" data-i18n-title="find.next"><svg class="icon icon-sm"><use href="#i-down"/></svg></button>
+      <button class="btn-icon" id="find-close" data-i18n-title="ui.close"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Während ein Menü offen ist: Bild des Tabs, darüber das Menü -->
+  <div id="shot"></div>
+  <div id="overlay" hidden>
+    <div id="suggest" class="panel suggest" hidden></div>
+    <div id="panel-site" class="panel panel-site" hidden></div>
+    <div id="panel-vpn" class="panel panel-vpn" hidden></div>
+    <div id="panel-downloads" class="panel panel-downloads" hidden></div>
+    <div id="panel-menu" class="panel panel-menu" hidden></div>
+  </div>
+</body>
+</html>

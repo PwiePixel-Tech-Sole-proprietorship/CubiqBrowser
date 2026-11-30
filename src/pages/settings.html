@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Einstellungen</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/settings.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/settings.js" defer></script>
+</head>
+<body>
+  <!-- Einstellungen des Cubiq Browsers. Texte kommen aus settings.js (Deutsch/Englisch), Werte über window.cubiq. -->
+  <div class="set-backdrop cube-bg" aria-hidden="true"></div>
+
+  <div class="set-layout">
+    <aside class="set-side">
+      <header class="set-brand">
+        <img src="cubiq://res/logo-64.png" width="40" height="40" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="page.settings">Einstellungen</h1>
+        </div>
+      </header>
+
+      <nav class="set-nav" id="nav" data-i18n-aria="set.nav.label" aria-label="Abschnitte">
+        <a href="#general" data-nav="general"><svg class="icon"><use href="#i-settings"/></svg><span data-i18n="set.nav.general">Allgemein</span></a>
+        <a href="#search" data-nav="search"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="set.nav.search">Suche</span></a>
+        <a href="#shield" data-nav="shield"><svg class="icon"><use href="#i-shield"/></svg><span data-i18n="set.nav.shield">Cubiq Shield</span></a>
+        <a href="#vpn" data-nav="vpn"><svg class="icon"><use href="#i-vpn"/></svg><span data-i18n="set.nav.vpn">Cubiq VPN</span></a>
+        <a href="#downloads" data-nav="downloads"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="set.nav.downloads">Downloads</span></a>
+        <a href="#data" data-nav="data"><svg class="icon"><use href="#i-trash"/></svg><span data-i18n="set.nav.data">Browserdaten</span></a>
+        <a href="#about" data-nav="about"><svg class="icon"><use href="#i-info"/></svg><span data-i18n="set.nav.about">Über</span></a>
+      </nav>
+    </aside>
+
+    <main class="set-main" id="main">
+      <p class="set-error" id="load-error" role="alert" hidden></p>
+
+      <!-- ============================================================ Allgemein -->
+      <section class="set-section" id="general" aria-labelledby="h-general">
+        <h2 class="set-title" id="h-general" tabindex="-1"><svg class="icon"><use href="#i-settings"/></svg><span data-i18n="set.nav.general">Allgemein</span></h2>
+        <div class="card set-card">
+          <div class="row row-wrap">
+            <div class="row-text">
+              <label class="row-title" for="c-language" data-i18n="set.language">Sprache</label>
+              <p class="row-desc" id="d-language" data-i18n="set.languageDesc"></p>
+            </div>
+            <div class="row-control">
+              <select class="input" id="c-language" data-setting="language" aria-describedby="d-language">
+                <option value="de">Deutsch</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row row-wrap">
+            <div class="row-text">
+              <label class="row-title" for="c-startup" data-i18n="set.startup">Beim Start</label>
+              <p class="row-desc" id="d-startup" data-i18n="set.startupDesc"></p>
+            </div>
+            <div class="row-control">
+              <select class="input" id="c-startup" data-setting="startup" aria-describedby="d-startup">
+                <option value="newtab" data-i18n="set.startup.newtab">Neuen Tab öffnen</option>
+                <option value="restore" data-i18n="set.startup.restore">Letzte Sitzung wiederherstellen</option>
+                <option value="url" data-i18n="set.startup.url">Bestimmte Seite öffnen</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row row-wrap row-sub" id="row-startup-url" hidden>
+            <div class="row-text">
+              <label class="row-title" for="c-startup-url" data-i18n="set.startupUrl">Adresse der Startseite</label>
+              <p class="row-desc" id="d-startup-url" data-i18n="set.startupUrlDesc"></p>
+              <p class="row-note warn" id="startup-url-empty" data-i18n="set.startupUrlEmpty" hidden></p>
+            </div>
+            <div class="row-control row-control-wide">
+              <input class="input" id="c-startup-url" type="text" data-setting="startupUrl" data-i18n-placeholder="set.startupUrlPlaceholder" aria-describedby="d-startup-url" autocomplete="off" spellcheck="false" maxlength="2000">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-bookmarksbar" data-i18n="set.bookmarksBar">Lesezeichenleiste anzeigen</div>
+              <p class="row-desc" id="d-bookmarksbar"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="bookmarksBar" aria-labelledby="l-bookmarksbar" aria-describedby="d-bookmarksbar"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title"><span data-i18n="set.defaultBrowser">Standardbrowser</span> <span class="badge badge-plain" id="default-badge" hidden></span></div>
+              <p class="row-desc" id="d-default" data-i18n="set.defaultBrowserDesc"></p>
+              <p class="row-note warn" id="default-note" role="status" hidden></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" id="default-set" type="button" aria-describedby="d-default" data-i18n="set.defaultBrowserSet">Als Standard festlegen</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Suche -->
+      <section class="set-section" id="search" aria-labelledby="h-search">
+        <h2 class="set-title" id="h-search" tabindex="-1"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="set.nav.search">Suche</span></h2>
+        <div class="card set-card">
+          <div class="row row-wrap">
+            <div class="row-text">
+              <label class="row-title" for="c-engine" data-i18n="set.engine">Suchmaschine</label>
+              <p class="row-desc" id="d-engine" data-i18n="set.engineDesc"></p>
+            </div>
+            <div class="row-control">
+              <select class="input" id="c-engine" data-setting="searchEngine" aria-describedby="d-engine"></select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-suggest" data-i18n="set.suggestions">Suchvorschläge</div>
+              <p class="row-desc" id="d-suggest" data-i18n="set.suggestionsDesc"></p>
+              <p class="row-note" id="suggest-note"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="searchSuggestions" aria-labelledby="l-suggest" aria-describedby="d-suggest suggest-note"><span></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Cubiq Shield -->
+      <section class="set-section" id="shield" aria-labelledby="h-shield">
+        <h2 class="set-title" id="h-shield" tabindex="-1"><svg class="icon"><use href="#i-shield"/></svg><span data-i18n="set.nav.shield">Cubiq Shield</span></h2>
+        <p class="set-lead" data-i18n="set.shield.lead"></p>
+
+        <div class="card set-stat" id="shield-stat">
+          <span class="set-stat-icon"><svg class="icon icon-lg"><use href="#i-shieldCheck"/></svg></span>
+          <div>
+            <div class="set-stat-number" id="stat-blocked">–</div>
+            <div class="muted" id="stat-label"></div>
+          </div>
+        </div>
+
+        <div class="card set-card">
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-shield" data-i18n="set.shield.on">Cubiq Shield</div>
+              <p class="row-desc" id="d-shield" data-i18n="set.shield.onDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="shield" aria-labelledby="l-shield" aria-describedby="d-shield"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row" data-needs-shield>
+            <div class="row-text">
+              <div class="row-title" id="l-cookies" data-i18n="set.shield.cookies">Drittanbieter-Cookies blocken</div>
+              <p class="row-desc" id="d-cookies" data-i18n="set.shield.cookiesDesc"></p>
+              <p class="row-note warn" data-shield-off-note data-i18n="set.shield.needsShield" hidden></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="blockThirdPartyCookies" aria-labelledby="l-cookies" aria-describedby="d-cookies"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-https" data-i18n="set.shield.https">Nur sichere Verbindungen (HTTPS-Only)</div>
+              <p class="row-desc" id="d-https" data-i18n="set.shield.httpsDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="httpsOnly" aria-labelledby="l-https" aria-describedby="d-https"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-gpc" data-i18n="set.shield.gpc">„Global Privacy Control“ senden</div>
+              <p class="row-desc" id="d-gpc" data-i18n="set.shield.gpcDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="gpc" aria-labelledby="l-gpc" aria-describedby="d-gpc"><span></span></label>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="set-subtitle" data-i18n="set.filter.title">Zusatz-Filterliste</h3>
+        <div class="card set-card">
+          <div class="row" data-needs-shield>
+            <div class="row-text">
+              <div class="row-title" id="l-filter" data-i18n="set.filter.on">Zusatz-Filterliste verwenden</div>
+              <p class="row-desc" id="d-filter" data-i18n="set.filter.onDesc"></p>
+              <p class="row-note warn" data-shield-off-note data-i18n="set.shield.needsShield" hidden></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="filterListEnabled" aria-labelledby="l-filter" aria-describedby="d-filter"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row row-stack">
+            <div class="row-text">
+              <label class="row-title" for="c-filter-url" data-i18n="set.filter.url">Adresse der Liste</label>
+              <p class="row-desc" id="d-filter-url" data-i18n="set.filter.urlDesc"></p>
+            </div>
+            <div class="row-line">
+              <input class="input mono" id="c-filter-url" type="url" data-setting="filterListUrl" aria-describedby="d-filter-url filter-error" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://…">
+              <button class="btn" id="filter-update" type="button"><svg class="icon icon-sm"><use href="#i-reload"/></svg><span data-i18n="set.filter.update">Jetzt aktualisieren</span></button>
+            </div>
+            <p class="row-note" id="filter-status" role="status"></p>
+            <p class="row-note error" id="filter-error" role="alert" hidden></p>
+          </div>
+        </div>
+
+        <h3 class="set-subtitle" data-i18n="set.exceptions.title">Ausnahmen</h3>
+        <div class="card set-card">
+          <div class="row row-stack">
+            <div class="row-text">
+              <div class="row-title" id="l-shield-ex" data-i18n="set.exceptions.shield">Seiten, auf denen Shield aus ist</div>
+              <p class="row-desc" data-i18n="set.exceptions.shieldDesc"></p>
+            </div>
+            <ul class="host-list" id="shield-exceptions" aria-labelledby="l-shield-ex" tabindex="-1"></ul>
+          </div>
+
+          <div class="row row-stack">
+            <div class="row-text">
+              <div class="row-title" id="l-http-ex" data-i18n="set.exceptions.http">Seiten, die unverschlüsselt (http://) geladen werden dürfen</div>
+              <p class="row-desc" data-i18n="set.exceptions.httpDesc"></p>
+            </div>
+            <ul class="host-list" id="http-exceptions" aria-labelledby="l-http-ex" tabindex="-1"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Cubiq VPN -->
+      <section class="set-section" id="vpn" aria-labelledby="h-vpn">
+        <h2 class="set-title" id="h-vpn" tabindex="-1"><svg class="icon"><use href="#i-vpn"/></svg><span data-i18n="set.nav.vpn">Cubiq VPN</span></h2>
+        <p class="set-lead" data-i18n="set.vpn.lead"></p>
+
+        <div class="card vpn-card" id="vpn-card" data-state="off">
+          <div class="vpn-card-top">
+            <span class="vpn-orb"><svg class="icon icon-lg"><use href="#i-power"/></svg></span>
+            <div class="vpn-card-text">
+              <div class="vpn-card-head">
+                <strong id="l-vpn-toggle" data-i18n="vpn.title">Cubiq VPN</strong>
+                <span class="badge badge-plain" id="vpn-badge" role="status"></span>
+              </div>
+              <p class="vpn-card-line" id="vpn-line"></p>
+            </div>
+            <label class="switch switch-lg"><input type="checkbox" id="vpn-toggle" aria-labelledby="l-vpn-toggle" aria-describedby="vpn-line"><span></span></label>
+          </div>
+          <dl class="vpn-stats" id="vpn-stats" hidden>
+            <div><dt data-i18n="vpn.ping">Ping</dt><dd id="vpn-ping">…</dd></div>
+            <div><dt data-i18n="vpn.traffic">Daten</dt><dd id="vpn-traffic">0 B</dd></div>
+            <div><dt data-i18n="vpn.since">Seit</dt><dd id="vpn-since">–</dd></div>
+          </dl>
+          <p class="vpn-card-note" id="vpn-note"></p>
+        </div>
+
+        <div class="card set-card">
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-autoconnect" data-i18n="set.vpn.auto">Beim Start automatisch verbinden</div>
+              <p class="row-desc" id="d-autoconnect" data-i18n="set.vpn.autoDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" id="vpn-autoconnect" aria-labelledby="l-autoconnect" aria-describedby="d-autoconnect"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title" data-i18n="vpn.checkIp">Meine IP prüfen</div>
+              <p class="row-desc" id="d-checkip" data-i18n="set.vpn.checkIpDesc"></p>
+              <p class="row-note" id="ip-result" role="status" hidden></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" id="ip-check" type="button" aria-describedby="d-checkip"><svg class="icon icon-sm"><use href="#i-eye"/></svg><span data-i18n="vpn.checkIp">Meine IP prüfen</span></button>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="set-subtitle" id="h-servers" data-i18n="set.vpn.servers">Deine Server</h3>
+        <div class="card set-card">
+          <ul class="server-list" id="vpn-servers" aria-labelledby="h-servers" tabindex="-1"></ul>
+          <p class="set-empty" id="vpn-empty" data-i18n="vpn.noServer" hidden></p>
+        </div>
+
+        <h3 class="set-subtitle" id="h-add" data-i18n="vpn.addServer">Server hinzufügen</h3>
+        <form class="card set-card set-form" id="vpn-form" novalidate aria-labelledby="h-add">
+          <div class="field">
+            <label for="vpn-name"><span data-i18n="set.vpn.name">Name</span> <span class="muted" data-i18n="set.optional">(optional)</span></label>
+            <input class="input" id="vpn-name" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="set.vpn.namePlaceholder">
+          </div>
+          <div class="field">
+            <label for="vpn-url" data-i18n="set.vpn.url">Adresse</label>
+            <input class="input mono" id="vpn-url" type="text" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="set.vpn.urlPlaceholder" aria-describedby="d-vpn-url">
+            <p class="field-hint" id="d-vpn-url" data-i18n="set.vpn.urlHint"></p>
+          </div>
+          <div class="field">
+            <label for="vpn-token" data-i18n="set.vpn.token">Zugangsschlüssel</label>
+            <div class="field-line">
+              <input class="input mono" id="vpn-token" type="password" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-vpn-token">
+              <button class="btn-icon" id="vpn-token-show" type="button" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+            <p class="field-hint" id="d-vpn-token" data-i18n="set.vpn.tokenHint"></p>
+          </div>
+          <p class="row-note error" id="vpn-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="vpn-add" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg><span data-i18n="set.vpn.add">Prüfen und hinzufügen</span></button>
+            <span class="muted" id="vpn-form-busy" role="status" hidden data-i18n="set.vpn.adding"></span>
+          </div>
+        </form>
+
+        <h3 class="set-subtitle" data-i18n="set.vpn.guide">So richtest du deinen Server ein</h3>
+        <div class="card set-card set-guide">
+          <ol class="guide-steps">
+            <li data-i18n="set.vpn.guide1"></li>
+            <li>
+              <span data-i18n="set.vpn.guide2"></span>
+              <div class="code-line">
+                <code class="mono" id="guide-cmd">sudo bash install.sh</code>
+                <button class="btn-icon" id="guide-copy" type="button" data-i18n-title="set.copy" data-i18n-aria="set.copy"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+              </div>
+            </li>
+            <li data-i18n="set.vpn.guide3"></li>
+            <li data-i18n="set.vpn.guide4"></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============================================================ Downloads -->
+      <section class="set-section" id="downloads" aria-labelledby="h-downloads">
+        <h2 class="set-title" id="h-downloads" tabindex="-1"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="set.nav.downloads">Downloads</span></h2>
+        <div class="card set-card">
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title" data-i18n="set.dl.dir">Speicherort</div>
+              <p class="row-desc path" id="dl-dir"></p>
+              <p class="row-note warn" id="dl-ask-note" data-i18n="set.dl.askNote" hidden></p>
+            </div>
+            <div class="row-control row-control-buttons">
+              <button class="btn btn-ghost" id="dl-reset" type="button" data-i18n="set.dl.reset" hidden>Zurücksetzen</button>
+              <button class="btn" id="dl-choose" type="button"><svg class="icon icon-sm"><use href="#i-folder"/></svg><span data-i18n="set.dl.change">Ändern</span></button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-ask" data-i18n="set.dl.ask">Vor jedem Download fragen, wo gespeichert wird</div>
+              <p class="row-desc" id="d-ask" data-i18n="set.dl.askDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="askDownload" aria-labelledby="l-ask" aria-describedby="d-ask"><span></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Browserdaten -->
+      <section class="set-section" id="data" aria-labelledby="h-data">
+        <h2 class="set-title" id="h-data" tabindex="-1"><svg class="icon"><use href="#i-trash"/></svg><span data-i18n="set.nav.data">Browserdaten</span></h2>
+        <div class="card set-card">
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-clearexit" data-i18n="set.data.onExit">Beim Beenden alles löschen</div>
+              <p class="row-desc" id="d-clearexit" data-i18n="set.data.onExitDesc"></p>
+              <p class="row-note warn" id="clearexit-note" data-i18n="set.data.onExitRestore" hidden></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="clearOnExit" aria-labelledby="l-clearexit" aria-describedby="d-clearexit"><span></span></label>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="set-subtitle" id="h-clear" data-i18n="set.data.now">Jetzt löschen</h3>
+        <div class="card set-card set-form" role="group" aria-labelledby="h-clear">
+          <div class="field field-inline">
+            <label for="clear-range" data-i18n="set.data.range">Zeitraum</label>
+            <select class="input" id="clear-range">
+              <option value="hour" data-i18n="set.data.range.hour">Letzte Stunde</option>
+              <option value="day" data-i18n="set.data.range.day">Letzter Tag</option>
+              <option value="week" data-i18n="set.data.range.week">Letzte Woche</option>
+              <option value="all" data-i18n="set.data.range.all">Alles</option>
+            </select>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="clear-history" checked><span><strong data-i18n="set.data.history">Verlauf</strong><small data-i18n="set.data.historyDesc"></small></span></label>
+            <label class="check"><input type="checkbox" id="clear-cookies"><span><strong data-i18n="set.data.cookies">Cookies und Website-Daten</strong><small data-i18n="set.data.cookiesDesc"></small></span></label>
+            <label class="check"><input type="checkbox" id="clear-cache" checked><span><strong data-i18n="set.data.cache">Cache</strong><small data-i18n="set.data.cacheDesc"></small></span></label>
+          </div>
+          <p class="row-note warn" id="clear-range-note" data-i18n="set.data.rangeNote" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-danger" id="clear-now" type="button"><svg class="icon icon-sm"><use href="#i-trash"/></svg><span data-i18n="set.data.clear">Jetzt löschen</span></button>
+            <span class="row-note ok" id="clear-result" role="status" hidden></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Über -->
+      <section class="set-section" id="about" aria-labelledby="h-about">
+        <h2 class="set-title" id="h-about" tabindex="-1"><svg class="icon"><use href="#i-info"/></svg><span data-i18n="set.nav.about">Über</span></h2>
+        <div class="card about-card">
+          <img src="cubiq://res/logo.png" width="72" height="72" alt="" class="about-logo">
+          <div class="about-text">
+            <div class="about-name display">Cubiq Browser</div>
+            <p class="muted" data-i18n="ui.tagline">Einfach. Schnell. Privat.</p>
+            <ul class="about-versions" id="about-versions" data-i18n-aria="set.about.versions"></ul>
+            <p class="about-by"><span data-i18n="set.about.by">von</span> PwiePixel · Cubiq Studio</p>
+            <p class="about-privacy" data-i18n="set.about.privacy"></p>
+            <button class="btn" id="about-link" type="button"><svg class="icon icon-sm"><use href="#i-external"/></svg><span>cubiq.studio</span></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Rückfrage vor Dingen, die sich nicht zurücknehmen lassen -->
+  <dialog class="set-dialog" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 class="set-dialog-title" id="confirm-title"></h2>
+    <p class="set-dialog-text" id="confirm-text"></p>
+    <ul class="set-dialog-list" id="confirm-list" hidden></ul>
+    <div class="set-dialog-actions">
+      <button class="btn" id="confirm-cancel" type="button" data-i18n="set.cancel">Abbrechen</button>
+      <button class="btn btn-danger" id="confirm-ok" type="button"></button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

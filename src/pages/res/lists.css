@@ -1,0 +1,868 @@
+/*
+ * Cubiq Browser – gemeinsamer Stil für Verlauf, Lesezeichen, Downloads und die Fehlerseite.
+ * Baut auf cubiq.css auf (Farben, Knöpfe, Karten, Marken). Hier stehen nur Aufbau und die Bausteine dieser Seiten.
+ * Farben kommen ausschließlich aus den Variablen von cubiq.css (oder per color-mix daraus).
+ */
+
+html {
+  scroll-padding-top: 112px;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+/* Angedeutetes Würfel-Raster mit einem Hauch Grün, läuft nach unten aus */
+.lp-backdrop {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 400px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-base-950) 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--color-base-950) 0%, transparent 100%);
+}
+.lp-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(620px 280px at 50% -12%, color-mix(in srgb, var(--color-primary-500) 15%, transparent), transparent 70%);
+}
+
+/* ---------------------------------------------------------------- Kopf */
+
+.lp-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-base-800) 70%, transparent);
+  background: color-mix(in srgb, var(--color-base-950) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.lp-top-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  max-width: 908px;
+  margin: 0 auto;
+  padding: 22px 24px 16px;
+}
+
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lp-brand img {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.lp-brand .heading {
+  font-size: 1.375rem;
+}
+
+.lp-tools {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lp-search {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 340px;
+  min-width: 0;
+}
+.lp-search > .icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--color-base-400);
+  pointer-events: none;
+}
+.lp-search .input {
+  padding-left: 36px;
+  padding-right: 36px;
+  background: var(--color-base-900);
+}
+.lp-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+  transform: translateY(-50%);
+}
+
+/* ---------------------------------------------------------------- Inhalt */
+
+.lp {
+  position: relative;
+  z-index: 1;
+  max-width: 908px;
+  margin: 0 auto;
+  padding: 18px 24px 96px;
+}
+
+.lp-summary {
+  min-height: 1.25rem;
+  margin: 0 4px;
+  font-size: 0.8125rem;
+  color: var(--color-base-400);
+}
+
+.lp-alert {
+  margin: 12px 0 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+  font-size: 0.875rem;
+}
+
+.lp-day {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 26px 4px 10px;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-base-50);
+}
+.lp-day span {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-base-400);
+}
+.lp-body {
+  margin-top: 14px;
+}
+
+.lp-list {
+  overflow: hidden;
+}
+
+.lp-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 7px 8px 7px 14px;
+  transition: background-color 0.12s;
+}
+.lp-row + .lp-row {
+  border-top: 1px solid var(--color-base-850);
+}
+.lp-row:hover,
+.lp-row:focus-within {
+  background: var(--color-base-850);
+}
+.lp-row.is-leaving {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.lp-time {
+  flex-shrink: 0;
+  min-width: 40px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-400);
+  white-space: nowrap;
+}
+
+/* Buchstaben-Kachel statt Favicon */
+.lp-tile {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+.lp-tone-0 { background: var(--color-primary-500); }
+.lp-tone-1 { background: var(--color-live-400); }
+.lp-tone-2 { background: var(--color-caution-400); }
+.lp-tone-3 { background: var(--color-private-400); }
+.lp-tone-4 { background: var(--color-danger-400); }
+.lp-tone-5 { background: var(--color-primary-300); }
+/* zwei Zwischentöne (Blaugrün, Orange) – aus den vorhandenen Farben gemischt und etwas beruhigt */
+.lp-tone-6 { background: color-mix(in srgb, color-mix(in oklch, var(--color-private-400), var(--color-live-400)) 55%, var(--color-base-400)); }
+.lp-tone-7 { background: color-mix(in srgb, color-mix(in oklch, var(--color-danger-400), var(--color-caution-400)) 85%, var(--color-base-300)); }
+
+/* Titel + Adresse. Die Fläche des Links deckt die ganze Zeile ab, damit man nicht zielen muss. */
+.lp-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+}
+.lp-main:hover {
+  text-decoration: none;
+}
+.lp-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.lp-main:focus-visible::after {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: -2px;
+  border-radius: 0.5rem;
+}
+.lp-title,
+.lp-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-title {
+  font-weight: 500;
+  color: var(--color-base-50);
+}
+.lp-sub {
+  font-size: 0.75rem;
+  color: var(--color-base-400);
+}
+.lp-row:hover .lp-sub {
+  color: var(--color-base-300);
+}
+
+.lp-date {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--color-base-500);
+  white-space: nowrap;
+}
+
+.lp-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+.lp-actions .btn-icon {
+  color: var(--color-base-500);
+}
+.lp-row:hover .lp-actions .btn-icon,
+.lp-row:focus-within .lp-actions .btn-icon {
+  color: var(--color-base-300);
+}
+.lp-actions .btn-icon:hover {
+  background: var(--color-base-750);
+  color: var(--color-base-50);
+}
+.lp-actions .btn-icon.is-danger:hover {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+
+/* Nachladen */
+.lp-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  color: var(--color-base-400);
+}
+.lp-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-base-700);
+  border-top-color: var(--color-primary-400);
+  border-radius: 999px;
+  animation: lp-spin 0.8s linear infinite;
+}
+@keyframes lp-spin {
+  to { transform: rotate(360deg); }
+}
+.lp-sentinel {
+  height: 1px;
+}
+
+/* ---------------------------------------------------------------- Leerer Zustand */
+
+.lp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 72px 24px 48px;
+  text-align: center;
+}
+.lp-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary-500) 26%, var(--color-base-800));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-primary-600) 16%, var(--color-base-900));
+  color: var(--color-primary-300);
+}
+.lp-empty-icon .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.6;
+}
+.lp-empty-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-base-50);
+}
+.lp-empty-text {
+  max-width: 46ch;
+  color: var(--color-base-400);
+}
+.lp-empty .btn {
+  margin-top: 14px;
+}
+/* Kleines Symbol mitten im Satz (der Stern aus der Adressleiste) */
+.lp-inline-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: var(--color-base-800);
+  color: var(--color-primary-300);
+  vertical-align: -5px;
+}
+.lp-inline-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------------------------------------------- Downloads */
+
+.lp-dl {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 10px 12px 14px;
+}
+.lp-file {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-base-800);
+  color: var(--color-base-300);
+}
+.lp-dl.is-active .lp-file {
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.lp-dl.is-done .lp-file {
+  background: color-mix(in srgb, var(--color-primary-600) 20%, var(--color-base-900));
+  color: var(--color-primary-300);
+}
+.lp-dl.is-failed .lp-file {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.lp-dl.is-gone .lp-name {
+  color: var(--color-base-300);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-base-500);
+}
+
+.lp-dl-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.lp-name {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--color-base-50);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.lp-name:hover {
+  color: var(--color-primary-200);
+  text-decoration: underline;
+}
+span.lp-name {
+  cursor: default;
+}
+.lp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--color-base-400);
+}
+.lp-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-meta .badge {
+  overflow: visible;
+}
+.lp-meta .lp-figures {
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-progress {
+  position: relative;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--color-base-800);
+  overflow: hidden;
+}
+.lp-progress > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-caution-400);
+  transition: width 0.25s ease-out;
+}
+.lp-progress.is-paused > span {
+  background: var(--color-base-500);
+}
+.lp-progress.is-unknown > span {
+  width: 34%;
+  animation: lp-slide 1.5s ease-in-out infinite;
+}
+.lp-progress.is-unknown.is-paused > span {
+  animation-play-state: paused;
+}
+@keyframes lp-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+.lp-dl .lp-actions {
+  align-self: center;
+}
+
+/* ---------------------------------------------------------------- Dialog */
+
+.lp-dialog {
+  width: min(27rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--color-base-900);
+  color: var(--color-base-200);
+  box-shadow: var(--shadow-panel);
+}
+.lp-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-base-950) 70%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.lp-dialog[open] {
+  animation: lp-dialog-in 0.18s ease-out;
+}
+@keyframes lp-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.lp-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+.lp-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: -0.25rem -0.375rem 0 0;
+}
+.lp-dialog-title {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-base-50);
+}
+.lp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.lp-field-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-base-300);
+}
+.lp-field .input[aria-invalid="true"] {
+  border-color: var(--color-danger-400);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger-400) 20%, transparent);
+}
+.lp-dialog-error {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.lp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+/* Meldung unten mit Knopf („Rückgängig“) */
+.toast.lp-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 2rem);
+}
+.toast.lp-toast.show {
+  pointer-events: auto;
+}
+.toast.lp-toast.is-error {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.lp-toast-action {
+  height: 28px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--color-base-700);
+  color: var(--color-primary-200);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.lp-toast-action:hover {
+  background: var(--color-base-600);
+}
+
+/* ---------------------------------------------------------------- Fehlerseite */
+
+.err {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 9vh 24px 40px;
+}
+.err-box {
+  width: min(600px, 100%);
+}
+.err-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-left: 4px;
+}
+.err-brand img {
+  width: 28px;
+  height: 28px;
+}
+.err-card {
+  padding: 28px;
+}
+.err-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 18px;
+  border: 1px solid var(--color-base-700);
+  border-radius: 14px;
+  background: var(--color-base-850);
+  color: var(--color-base-200);
+}
+.err-icon .icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.6;
+}
+.err-icon.is-caution {
+  border-color: color-mix(in srgb, var(--color-caution-400) 30%, var(--color-base-800));
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.err-icon.is-danger {
+  border-color: color-mix(in srgb, var(--color-danger-400) 30%, var(--color-base-800));
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.err-card .heading {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.err-text {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--color-base-200);
+  overflow-wrap: anywhere;
+}
+
+/* Die Adresse – immer als reiner Text, der Rechnername hervorgehoben */
+.err-url {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-base-800);
+  border-radius: 8px;
+  background: var(--color-base-950);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-base-400);
+  word-break: break-all;
+  user-select: all;
+}
+.err-url b {
+  font-weight: 500;
+  color: var(--color-base-50);
+}
+
+.err-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+.err-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-base-300);
+}
+.err-tips li::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-top: 0.5em;
+  border-radius: 2px;
+  background: var(--color-primary-500);
+  transform: rotate(45deg);
+}
+
+/* Hinweis-Kasten (VPN nicht verbunden / ohne Verschlüsselung öffnen) */
+.err-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid var(--color-base-800);
+  border-radius: 10px;
+  background: var(--color-base-850);
+}
+.err-note > .icon {
+  margin-top: 2px;
+}
+.err-note-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.err-note-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-weight: 600;
+  color: var(--color-base-50);
+}
+.err-note-text {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-base-300);
+  overflow-wrap: anywhere;
+}
+.err-note .btn {
+  max-width: 100%;
+  margin-top: 6px;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  text-align: left;
+}
+.err-note.is-caution {
+  border-color: color-mix(in srgb, var(--color-caution-400) 26%, var(--color-base-800));
+  background: color-mix(in srgb, var(--color-caution-900) 55%, var(--color-base-900));
+}
+.err-note.is-caution > .icon {
+  color: var(--color-caution-300);
+}
+.err-note.is-danger {
+  border-color: color-mix(in srgb, var(--color-danger-400) 30%, var(--color-base-800));
+  background: color-mix(in srgb, var(--color-danger-900) 55%, var(--color-base-900));
+}
+.err-note.is-danger > .icon {
+  color: var(--color-danger-300);
+}
+
+.err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.err-code {
+  margin-top: 18px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--color-base-500);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- Schmale Fenster */
+
+@media (max-width: 720px) {
+  .lp-date {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .lp-top-inner {
+    padding: 14px 14px 12px;
+  }
+  .lp-brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .lp-brand .heading {
+    font-size: 1.1875rem;
+  }
+  .lp-tools {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .lp-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .lp-tools .btn {
+    flex: 1 1 auto;
+  }
+  .lp {
+    padding: 14px 12px 72px;
+  }
+  .lp-row {
+    gap: 10px;
+    padding-left: 10px;
+    padding-right: 4px;
+  }
+  .lp-time {
+    min-width: 34px;
+    font-size: 0.6875rem;
+  }
+  .lp-dl {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px 10px;
+  }
+  .lp-dl-body {
+    flex-basis: calc(100% - 52px);
+  }
+  .lp-dl .lp-actions {
+    margin-left: 52px;
+  }
+  .lp-empty {
+    padding: 48px 12px 32px;
+  }
+  .err {
+    padding: 28px 12px 24px;
+  }
+  .err-card {
+    padding: 20px 16px;
+  }
+  .err-card .heading {
+    font-size: 1.3125rem;
+  }
+  .err-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------------------------------------------------------------- Weniger Bewegung */
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-row,
+  .lp-row.is-leaving,
+  .lp-progress > span {
+    transition: none;
+  }
+  .lp-dialog[open] {
+    animation: none;
+  }
+  .lp-spinner {
+    animation-duration: 2.4s;
+  }
+  .lp-progress.is-unknown > span {
+    width: 100%;
+    opacity: 0.45;
+    animation: none;
+  }
+}

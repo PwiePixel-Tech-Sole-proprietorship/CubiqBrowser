@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="page.bookmarks">Lesezeichen</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/lists.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/bookmarks.js" defer></script>
+</head>
+<body>
+  <!-- Lesezeichen des Cubiq Browsers. Texte kommen aus bookmarks.js (Deutsch/Englisch), Daten über window.cubiq. -->
+  <div class="lp-backdrop cube-bg" aria-hidden="true"></div>
+
+  <header class="lp-top">
+    <div class="lp-top-inner">
+      <div class="lp-brand">
+        <img src="cubiq://res/logo-64.png" width="36" height="36" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="page.bookmarks">Lesezeichen</h1>
+        </div>
+      </div>
+      <div class="lp-tools">
+        <div class="lp-search" role="search">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input" id="search" type="text" maxlength="200" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" enterkeyhint="search"
+                 data-i18n-placeholder="bmk.search" data-i18n-aria="bmk.search" placeholder="Lesezeichen durchsuchen">
+          <button class="btn-icon lp-search-clear" id="search-clear" type="button" hidden
+                  data-i18n-title="bmk.searchClear" data-i18n-aria="bmk.searchClear">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <button class="btn btn-primary" id="add" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>
+          <span data-i18n="bmk.add">Lesezeichen hinzufügen</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="lp">
+    <p class="lp-summary" id="summary" role="status" aria-live="polite"></p>
+    <p class="lp-alert" id="alert" role="alert" hidden></p>
+
+    <div class="lp-body">
+      <!-- Liste, von bookmarks.js gefüllt -->
+      <ul class="card lp-list" id="list" hidden data-i18n-aria="page.bookmarks"></ul>
+    </div>
+
+    <!-- Noch keine Lesezeichen: erklärt den Stern in der Adressleiste -->
+    <div class="lp-empty" id="empty" hidden>
+      <div class="lp-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-star"/></svg></div>
+      <h2 class="lp-empty-title" data-i18n="bmk.emptyTitle">Noch keine Lesezeichen</h2>
+      <p class="lp-empty-text">
+        <span data-i18n="bmk.emptyBefore">Mit dem Stern</span>
+        <span class="lp-inline-icon" aria-hidden="true"><svg class="icon"><use href="#i-star"/></svg></span>
+        <span data-i18n="bmk.emptyAfter">rechts in der Adressleiste merkst du dir die Seite, die du gerade offen hast.</span>
+      </p>
+      <p class="lp-empty-text" id="empty-keys"></p>
+      <button class="btn" id="empty-add" type="button">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>
+        <span data-i18n="bmk.addByHand">Adresse von Hand eintragen</span>
+      </button>
+    </div>
+
+    <!-- Suche ohne Treffer -->
+    <div class="lp-empty" id="none" hidden>
+      <div class="lp-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-search"/></svg></div>
+      <h2 class="lp-empty-title" data-i18n="bmk.noneTitle">Nichts gefunden</h2>
+      <p class="lp-empty-text" id="none-text"></p>
+      <button class="btn" id="none-reset" type="button" data-i18n="bmk.resetSearch">Suche zurücksetzen</button>
+    </div>
+  </main>
+
+  <!-- Hinzufügen und Bearbeiten -->
+  <dialog class="lp-dialog" id="edit-dialog" aria-labelledby="edit-title">
+    <form class="lp-dialog-form" id="edit-form" novalidate>
+      <div class="lp-dialog-head">
+        <h2 class="lp-dialog-title" id="edit-title"></h2>
+        <button class="btn-icon" id="edit-close" type="button" data-i18n-title="ui.close" data-i18n-aria="ui.close">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <label class="lp-field">
+        <span class="lp-field-label" data-i18n="bmk.fieldUrl">Adresse</span>
+        <input class="input" id="edit-url" type="text" inputmode="url" maxlength="2000"
+               autocomplete="off" autocapitalize="off" spellcheck="false"
+               aria-describedby="edit-error" data-i18n-placeholder="bmk.fieldUrlPlaceholder">
+      </label>
+      <label class="lp-field">
+        <span class="lp-field-label" data-i18n="bmk.fieldTitle">Name</span>
+        <input class="input" id="edit-name" type="text" maxlength="300" autocomplete="off"
+               data-i18n-placeholder="bmk.fieldTitlePlaceholder">
+      </label>
+      <p class="lp-dialog-error" id="edit-error" role="alert" hidden></p>
+      <div class="lp-dialog-actions">
+        <button class="btn btn-ghost" id="edit-cancel" type="button" data-i18n="bmk.cancel">Abbrechen</button>
+        <button class="btn btn-primary" id="edit-submit" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast lp-toast" id="toast" role="status" aria-live="polite">
+    <span id="toast-text"></span>
+    <button class="lp-toast-action" id="toast-action" type="button" hidden></button>
+  </div>
+</body>
+</html>

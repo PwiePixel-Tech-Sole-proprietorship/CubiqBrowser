@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="page.history">Verlauf</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/lists.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/history.js" defer></script>
+</head>
+<body>
+  <!-- Verlauf des Cubiq Browsers. Texte kommen aus history.js (Deutsch/Englisch), Daten über window.cubiq. -->
+  <div class="lp-backdrop cube-bg" aria-hidden="true"></div>
+
+  <header class="lp-top">
+    <div class="lp-top-inner">
+      <div class="lp-brand">
+        <img src="cubiq://res/logo-64.png" width="36" height="36" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="page.history">Verlauf</h1>
+        </div>
+      </div>
+      <div class="lp-tools">
+        <div class="lp-search" role="search">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input" id="search" type="text" maxlength="200" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" enterkeyhint="search"
+                 data-i18n-placeholder="his.search" data-i18n-aria="his.search" placeholder="Verlauf durchsuchen">
+          <button class="btn-icon lp-search-clear" id="search-clear" type="button" hidden
+                  data-i18n-title="his.searchClear" data-i18n-aria="his.searchClear">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <button class="btn" id="clear-data" type="button" data-i18n-title="his.clearHint">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"/></svg>
+          <span data-i18n="his.clear">Browserdaten löschen …</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="lp">
+    <p class="lp-summary" id="summary" role="status" aria-live="polite"></p>
+    <p class="lp-alert" id="alert" role="alert" hidden></p>
+
+    <!-- Tagesgruppen, von history.js gefüllt -->
+    <div id="groups"></div>
+
+    <div class="lp-empty" id="empty" hidden>
+      <div class="lp-empty-icon" aria-hidden="true"><svg class="icon" id="empty-icon"><use href="#i-history"/></svg></div>
+      <h2 class="lp-empty-title" id="empty-title"></h2>
+      <p class="lp-empty-text" id="empty-text"></p>
+      <button class="btn" id="empty-reset" type="button" hidden data-i18n="his.resetSearch">Suche zurücksetzen</button>
+    </div>
+
+    <div class="lp-more" id="more" hidden>
+      <span class="lp-spinner" id="more-spinner" aria-hidden="true"></span>
+      <span id="more-text" data-i18n="his.loading">Lädt …</span>
+      <button class="btn btn-sm" id="more-button" type="button" hidden data-i18n="his.more">Mehr laden</button>
+    </div>
+    <div class="lp-sentinel" id="sentinel" aria-hidden="true"></div>
+  </main>
+
+  <div class="toast lp-toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

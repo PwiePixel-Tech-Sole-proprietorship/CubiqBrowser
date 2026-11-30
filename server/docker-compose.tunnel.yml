@@ -1,0 +1,13 @@
+# Zusatz für den Cloudflare-Tunnel der Launcher-Website (wird von deploy/vpn-server.sh mitbenutzt):
+# cloudflared erreicht den VPN-Server dann unter http://cubiq-vpn:8080. Das Standard-Netz bleibt für den Weg ins Internet.
+services:
+  cubiq-vpn:
+    networks:
+      default: {}
+      tunnel:
+        aliases: [cubiq-vpn]
+
+networks:
+  tunnel:
+    external: true
+    name: ${TUNNEL_NETWORK:-cubiq-api_tunnel}
