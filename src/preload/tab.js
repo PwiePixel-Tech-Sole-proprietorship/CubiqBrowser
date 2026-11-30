@@ -1,5 +1,7 @@
 'use strict';
-// Läuft in jedem Tab. Nur interne Seiten (cubiq://) bekommen eine Schnittstelle – normale Webseiten sehen nichts davon.
+// Läuft in jedem Tab, getrennt von der Webseite (eigene Welt – die Seite kann nichts davon aufrufen).
+// 1) Interne Seiten (cubiq://) bekommen ihre Schnittstelle.
+// 2) Auf Webseiten: Passwort-Manager (Anmeldedaten ausfüllen, abgeschickte Anmeldungen melden).
 const { contextBridge, ipcRenderer } = require('electron');
 
 if (window.location.protocol === 'cubiq:') {
@@ -13,4 +15,154 @@ if (window.location.protocol === 'cubiq:') {
       return () => ipcRenderer.off('internal-event', listener);
     },
   });
+} else if ((window.location.protocol === 'https:' || window.location.protocol === 'http:') && window.top === window) {
+  passwordManager();
+}
+
+function passwordManager() {
+  const visible = (el) => el && el.offsetParent !== null && !el.disabled && el.type !== 'hidden';
+  const passwordFields = () => [...document.querySelectorAll('input[type="password"]')].filter(visible);
+
+  // Das Feld für den Benutzernamen: im selben Formular das letzte Text-/E-Mail-Feld vor dem Passwortfeld.
+  function usernameField(pass) {
+    const scope = pass.form || document;
+    const fields = [...scope.querySelectorAll('input')].filter(
+      (el) => visible(el) && ['text', 'email', 'tel', ''].includes((el.getAttribute('type') || '').toLowerCase()),
+    );
+    const named = fields.find((el) => /user|login|email|mail|name|konto|account|kennung/i.test(`${el.autocomplete} ${el.name} ${el.id}`));
+    const before = fields.filter((el) => el.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return before[before.length - 1] || named || null;
+  }
+
+  // Wert so setzen, dass auch Seiten mit eigenem Formular-Zustand (React & Co.) ihn mitbekommen.
+  function setValue(el, value) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // ----------------------------------------------------------- Ausfüllen
+
+  let logins = null;
+  let asked = false;
+  let chooser = null;
+
+  function fill(login, pass) {
+    const user = usernameField(pass);
+    if (user && login.username) setValue(user, login.username);
+    setValue(pass, login.password);
+    ipcRenderer.send('pw:used', login.username);
+  }
+
+  // Mehrere Konten für die Seite: kleine Auswahl unter dem Feld (abgeschottet in einem geschlossenen Schattenbaum).
+  function showChooser(anchor, pass) {
+    hideChooser();
+    if (!logins || logins.length < 2) return;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:absolute;z-index:2147483647;';
+    const root = host.attachShadow({ mode: 'closed' });
+    const box = document.createElement('div');
+    box.style.cssText = 'font:13px system-ui,sans-serif;background:#111613;color:#eef4ef;border:1px solid #29332c;border-radius:10px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45);min-width:200px;max-width:320px';
+    for (const login of logins) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.textContent = login.username || '(ohne Benutzername)';
+      row.style.cssText = 'display:block;width:100%;text-align:left;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;cursor:pointer;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      row.addEventListener('mouseenter', () => (row.style.background = '#1d2520'));
+      row.addEventListener('mouseleave', () => (row.style.background = 'transparent'));
+      row.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        fill(login, pass);
+        hideChooser();
+      });
+      box.append(row);
+    }
+    root.append(box);
+    const r = anchor.getBoundingClientRect();
+    host.style.left = `${r.left + window.scrollX}px`;
+    host.style.top = `${r.bottom + window.scrollY + 4}px`;
+    document.documentElement.append(host);
+    chooser = host;
+  }
+
+  function hideChooser() {
+    if (chooser) chooser.remove();
+    chooser = null;
+  }
+
+  async function tryFill() {
+    const fields = passwordFields();
+    if (!fields.length) return;
+    if (!asked) {
+      asked = true;
+      logins = await ipcRenderer.invoke('pw:query').catch(() => []);
+    }
+    if (!logins || !logins.length) return;
+    const pass = fields[0];
+    // Nur ausfüllen, wenn es nach einer Anmeldung aussieht (ein Passwortfeld) und noch nichts eingetragen ist.
+    if (fields.length === 1 && !pass.value && !pass.dataset.cubiqFilled) {
+      pass.dataset.cubiqFilled = '1';
+      fill(logins[0], pass);
+    }
+    if (logins.length > 1) {
+      for (const el of [usernameField(pass), pass]) {
+        if (el && !el.dataset.cubiqChooser) {
+          el.dataset.cubiqChooser = '1';
+          el.addEventListener('focus', () => showChooser(el, pass));
+          el.addEventListener('blur', () => setTimeout(hideChooser, 150));
+        }
+      }
+    }
+  }
+
+  // ----------------------------------------------------------- Abgeschickte Anmeldung melden
+
+  let lastSent = '';
+
+  function report() {
+    const filled = passwordFields().filter((el) => el.value);
+    if (!filled.length) return;
+    // Bei „neues Passwort + Wiederholung“ zählt das neue (beide gleich), sonst das erste ausgefüllte Feld.
+    const last = filled[filled.length - 1];
+    const pass = filled.length >= 2 && filled[filled.length - 2].value === last.value ? last : filled[0];
+    const user = usernameField(pass);
+    const login = { username: user ? user.value.trim() : '', password: pass.value };
+    const key = `${login.username}\n${login.password}`;
+    if (key === lastSent) return;
+    lastSent = key;
+    ipcRenderer.send('pw:submit', login);
+  }
+
+  document.addEventListener('submit', report, true);
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Enter' && e.target instanceof HTMLInputElement && (e.target.type === 'password' || e.target.form?.querySelector('input[type="password"]'))) report();
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    (e) => {
+      const button = e.target instanceof Element ? e.target.closest('button, input[type="submit"], [role="button"]') : null;
+      if (button && passwordFields().some((el) => el.value)) report();
+    },
+    true,
+  );
+
+  // Formulare erscheinen oft erst nachträglich – eine Weile mitbeobachten.
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => tryFill().catch(() => {}), 250);
+  };
+  const start = () => {
+    schedule();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 60000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 }

@@ -16,7 +16,7 @@ const i18n = require('../shared/i18n');
 
 const PAGES_DIR = path.join(__dirname, '..', 'pages');
 const SHARED_DIR = path.join(__dirname, '..', 'shared');
-const PAGES = new Set(['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error']);
+const PAGES = new Set(['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error', 'admin', 'passwords']);
 const MAIN_PARTITION = 'persist:cubiq';
 const LAN_BYPASS = '<local>;localhost;127.0.0.1;[::1];10.0.0.0/8;172.16.0.0/12;192.168.0.0/16;169.254.0.0/16;*.local';
 

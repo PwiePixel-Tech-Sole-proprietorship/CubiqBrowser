@@ -50,11 +50,22 @@
         <svg class="icon"><use href="#i-download"/></svg>
         <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/></svg>
       </button>
+      <button class="btn-icon" id="addons-button" data-i18n-title="addons.title" hidden><svg class="icon"><use href="#i-puzzle"/></svg></button>
       <button class="btn-icon menu-button" id="menu-button" data-i18n-title="ui.menu"><svg class="icon"><use href="#i-cube"/></svg></button>
     </div>
 
     <!-- Lesezeichenleiste -->
     <div id="bookmarksbar" hidden></div>
+
+    <!-- Passwort speichern? -->
+    <div id="pwbar" hidden>
+      <svg class="icon icon-sm"><use href="#i-key"/></svg>
+      <span id="pw-text"></span><span id="pw-user" class="muted"></span>
+      <span class="pw-space"></span>
+      <button class="btn btn-sm btn-primary" id="pw-yes"></button>
+      <button class="btn btn-sm" id="pw-never"></button>
+      <button class="btn-icon" id="pw-no"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    </div>
 
     <!-- Suche auf der Seite -->
     <div id="findbar" hidden>
@@ -76,6 +87,7 @@
     <div id="panel-downloads" class="panel panel-downloads" hidden></div>
     <div id="panel-menu" class="panel panel-menu" hidden></div>
     <div id="panel-auth" class="panel panel-auth" hidden></div>
+    <div id="panel-addons" class="panel panel-addons" hidden></div>
   </div>
 </body>
 </html>

@@ -10,6 +10,7 @@ const state = {
   activeId: null,
   settings: {},
   bookmarks: [],
+  addons: [],
   vpn: { state: 'off' },
   downloads: { active: 0, progress: 0, items: [] },
   isPrivate: params.get('private') === '1',
@@ -445,6 +446,7 @@ function renderMenu() {
     ${item('history', 'history', t('page.history'), state.platform === 'darwin' ? '⌘Y' : `${mod}H`)}
     ${item('downloads', 'download', t('page.downloads'), `${mod}J`)}
     ${item('bookmarks', 'bookmark', t('page.bookmarks'), `${mod}⇧O`)}
+    ${item('passwords', 'key', t('page.passwords'))}
     <div class="menu-sep"></div>
     <div class="menu-row"><span>${esc(t('menu.zoom'))}</span>
       <button class="btn-icon" data-action="zoom-out">${icon('minus', 'icon-sm')}</button>
@@ -459,6 +461,7 @@ function renderMenu() {
     ${item('devtools', 'code', t('menu.devtools'), 'F12')}
     <div class="menu-sep"></div>
     ${item('settings', 'settings', t('page.settings'), `${mod},`)}
+    ${item('admin', 'admin', t('page.admin'))}
     ${item('quit', 'exit', t('menu.quit'))}
   `;
   placeUnder(el, $('#menu-button'));
@@ -475,7 +478,7 @@ $('#panel-menu').addEventListener('click', (e) => {
     case 'new-tab': cubiq.send('tab:new'); break;
     case 'new-window': cubiq.send('window:new', false); break;
     case 'new-private': cubiq.send('window:new', true); break;
-    case 'history': case 'downloads': case 'bookmarks': case 'settings': cubiq.send('nav:internal', a); break;
+    case 'history': case 'downloads': case 'bookmarks': case 'settings': case 'passwords': case 'admin': cubiq.send('nav:internal', a); break;
     case 'zoom-in': cubiq.send('zoom', 'in'); break;
     case 'zoom-out': cubiq.send('zoom', 'out'); break;
     case 'fullscreen': cubiq.send('window:control', 'fullscreen'); break;
@@ -613,7 +616,9 @@ $('#panel-vpn').addEventListener('click', async (e) => {
   }
   if (e.target.closest('#vpn-manage')) {
     closePanel();
-    cubiq.send('nav:internal', 'settings', 'vpn');
+    // Ohne Server führt der Knopf zum Admin-Bereich (dort werden Server eingetragen), sonst zu den Einstellungen.
+    if ((state.settings.vpnServers || []).length) cubiq.send('nav:internal', 'settings', 'vpn');
+    else cubiq.send('nav:internal', 'admin', 'vpn');
     return;
   }
   if (e.target.closest('#vpn-check')) {
@@ -725,6 +730,78 @@ cubiq.on('auth-request', (request) => {
   nextAuth();
 });
 
+// ---------------------------------------------------------------- Add-ons
+
+function renderAddonsButton() {
+  $('#addons-button').hidden = !state.addons.some((a) => a.enabled);
+}
+
+function renderAddons() {
+  const el = $('#panel-addons');
+  const active = state.addons.filter((a) => a.enabled);
+  el.innerHTML = `
+    <div class="panel-head">${icon('puzzle')}<div><strong>${esc(t('addons.title'))}</strong></div></div>
+    ${active.length ? active.map((a) => `<div class="addon-row">
+        <button class="menu-item" data-addon="${esc(a.id)}" data-kind="popup" ${a.hasPopup ? '' : 'disabled'} title="${esc(a.description || a.name)}">${icon('puzzle')}<span>${esc(a.name)}</span></button>
+        ${a.hasOptions ? `<button class="btn-icon" data-addon="${esc(a.id)}" data-kind="options" title="${esc(t('addons.options'))}">${icon('settings', 'icon-sm')}</button>` : ''}
+      </div>`).join('') : `<div class="panel-empty">${esc(t('addons.none'))}</div>`}
+    <div class="menu-sep"></div>
+    <button class="menu-item" data-action="manage">${icon('admin')}<span>${esc(t('addons.manage'))}</span></button>
+  `;
+  placeUnder(el, $('#addons-button'));
+}
+
+$('#addons-button').addEventListener('click', () => togglePanel('addons', renderAddons));
+$('#panel-addons').addEventListener('click', (e) => {
+  if (e.target.closest('[data-action="manage"]')) {
+    closePanel();
+    cubiq.send('nav:internal', 'admin', 'addons');
+    return;
+  }
+  const btn = e.target.closest('[data-addon]');
+  if (!btn || btn.disabled) return;
+  closePanel();
+  cubiq.send('addon:open', btn.dataset.addon, btn.dataset.kind);
+});
+cubiq.on('addons', (list) => {
+  state.addons = list || [];
+  renderAddonsButton();
+  if (state.panel === 'addons') renderAddons();
+});
+
+// ---------------------------------------------------------------- Passwort speichern?
+
+const pwQueue = [];
+let pwCurrent = null;
+
+function showPw() {
+  if (pwCurrent || !pwQueue.length) return;
+  pwCurrent = pwQueue.shift();
+  $('#pw-text').textContent = t(pwCurrent.update ? 'pw.update' : 'pw.save', { host: pwCurrent.host });
+  $('#pw-user').textContent = pwCurrent.username ? t('pw.user', { user: pwCurrent.username }) : '';
+  $('#pw-yes').textContent = t(pwCurrent.update ? 'pw.yesUpdate' : 'pw.yes');
+  $('#pw-never').textContent = t('pw.never');
+  $('#pw-never').hidden = Boolean(pwCurrent.update);
+  $('#pw-no').title = t('pw.no');
+  $('#pwbar').hidden = false;
+}
+
+function answerPw(answer) {
+  if (!pwCurrent) return;
+  cubiq.send('pw:answer', pwCurrent.id, answer);
+  pwCurrent = null;
+  $('#pwbar').hidden = true;
+  showPw();
+}
+
+$('#pw-yes').addEventListener('click', () => answerPw('save'));
+$('#pw-never').addEventListener('click', () => answerPw('never'));
+$('#pw-no').addEventListener('click', () => answerPw('dismiss'));
+cubiq.on('pw-prompt', (prompt) => {
+  pwQueue.push(prompt);
+  showPw();
+});
+
 // ---------------------------------------------------------------- Lesezeichenleiste
 
 function renderBookmarksBar() {
@@ -795,6 +872,7 @@ function rerenderOpenPanel() {
 cubiq.on('init', (d) => {
   state.settings = d.settings;
   state.bookmarks = d.bookmarks;
+  state.addons = d.addons || [];
   state.vpn = d.vpn;
   applyLanguage();
   for (const tab of d.tabs) {
@@ -808,6 +886,7 @@ cubiq.on('init', (d) => {
   renderToolbar();
   renderVpnButton();
   renderBookmarksBar();
+  renderAddonsButton();
 });
 cubiq.on('tab-added', ({ tab, index }) => {
   state.tabs.set(tab.id, tab);

@@ -171,6 +171,7 @@ class CubiqWindow {
         platform: process.platform,
         settings: data.publicSettings(),
         bookmarks: data.listBookmarks(),
+        addons: isPrivate ? [] : require('./addons').list(),
         vpn: vpn.status(),
         tabs: this.tabs.map((tab) => this.tabState(tab)),
         activeId: this.activeId,

@@ -929,3 +929,46 @@ body.maximized .window-controls .restore {
   gap: 6px;
   margin-top: 4px;
 }
+
+/* Passwort speichern? */
+#pwbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--color-primary-600) 14%, var(--color-base-850));
+  border-bottom: 1px solid var(--color-base-800);
+  color: var(--color-base-50);
+}
+#pwbar > .icon {
+  color: var(--color-primary-300);
+}
+#pw-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.pw-space {
+  flex: 1;
+}
+
+/* Add-ons */
+.panel-addons {
+  width: 320px;
+}
+.addon-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.addon-row .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+.addon-row .menu-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

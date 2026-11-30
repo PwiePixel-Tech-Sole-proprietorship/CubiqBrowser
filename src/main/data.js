@@ -31,6 +31,8 @@ const DEFAULT_SETTINGS = {
   vpnAutoConnect: false,
   vpnServer: null,
   vpnServers: [], // { id, name, url, token (verschlüsselt, base64), location }
+  passwordSave: true, // Speichern von Passwörtern anbieten
+  passwordAutofill: true, // Anmeldedaten automatisch ausfüllen
   settingsVersion: 2,
 };
 

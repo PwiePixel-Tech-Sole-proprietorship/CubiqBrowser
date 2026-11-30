@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesehilfe</title>
+  <!-- Stil darf in der Seite stehen. Skripte dagegen nicht: Manifest V3 erlaubt nur eigene Dateien (siehe unten). -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --flaeche: #0c100e;
+      --karte: #111613;
+      --rand: #1d2520;
+      --text: #c5d0c8;
+      --hell: #eef4ef;
+      --leise: #869489;
+      --gruen: #71a330;
+      --lime: #b4e46a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-width: 300px;
+      min-height: 100vh;
+      padding: 16px;
+      background: var(--flaeche);
+      color: var(--text);
+      font: 14px/1.5 system-ui, "Segoe UI", sans-serif;
+    }
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      font-size: 17px;
+      color: var(--hell);
+    }
+    h1 img { width: 28px; height: 28px; }
+    .karte {
+      padding: 14px;
+      border: 1px solid var(--rand);
+      border-radius: 12px;
+      background: var(--karte);
+    }
+    .schalter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-weight: 600;
+      color: var(--hell);
+      cursor: pointer;
+    }
+    .schalter input {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      accent-color: var(--gruen);
+      cursor: pointer;
+    }
+    .schalter input:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+    #status { margin: 10px 0 0; color: var(--leise); font-size: 13px; }
+    #status.ist-an { color: var(--lime); }
+    .tipp { margin: 14px 2px 0; color: var(--leise); font-size: 13px; }
+    kbd {
+      padding: 1px 6px;
+      border: 1px solid #29332c;
+      border-radius: 5px;
+      background: var(--rand);
+      color: var(--hell);
+      font: inherit;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1><img src="icon.png" alt="">Lesehilfe</h1>
+
+  <div class="karte">
+    <label class="schalter">
+      <span>Lesehilfe einschalten</span>
+      <input type="checkbox" id="aktiv">
+    </label>
+    <p id="status" role="status"></p>
+  </div>
+
+  <p class="tipp">Schneller geht es auf jeder Seite mit <kbd>Alt</kbd> + <kbd>L</kbd>.</p>
+  <p class="tipp">Die Schriftgröße stellst du in den Optionen des Add-ons ein.</p>
+
+  <!-- Kein Skript direkt in der Seite und kein onclick="…": beides blockt Manifest V3. Also eine eigene Datei. -->
+  <script src="popup.js"></script>
+</body>
+</html>

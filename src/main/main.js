@@ -31,6 +31,9 @@ function start() {
   const sessions = require('./sessions');
   const sessionRestore = require('./session-restore');
   const ipc = require('./ipc');
+  const admin = require('./admin');
+  const passwords = require('./passwords');
+  const addons = require('./addons');
   const win = require('./window');
 
   let pendingUrls = urlsFromArgv(process.argv);
@@ -91,6 +94,8 @@ function start() {
 
   app.whenReady().then(async () => {
     data.init();
+    admin.init();
+    passwords.init();
     downloads.init();
     shield.loadList();
     shield.setTopUrlResolver((wcId) => {
@@ -142,6 +147,14 @@ function start() {
       win.eachTab((tab, w) => w.update(tab));
     });
     data.events.on('shortcuts', () => toInternalPages('shortcuts', data.listShortcuts()));
+    admin.events.on('change', (state) => toInternalPages('admin', state));
+    passwords.events.on('change', (list) => toInternalPages('passwords', list));
+    addons.events.on('change', (list) => {
+      win.broadcast('addons', list);
+      toInternalPages('addons', list);
+    });
+    // Add-ons laden (nur in der normalen Sitzung – private Fenster bleiben ohne Add-ons).
+    addons.init(sessions.mainSession()).catch((err) => console.error('[addons]', err.message));
     vpn.on('status', (status) => {
       win.broadcast('vpn', status);
       toInternalPages('vpn', status);
