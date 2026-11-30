@@ -78,13 +78,9 @@ async function handleInternal(request) {
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
   }
-  // Dateien unter cubiq://res und cubiq://shared gibt es nur für interne Seiten: Die Anfrage muss von einer
-  // cubiq://-Seite kommen. (Zweite Sicherung neben der Regel in shield.js.)
-  const host = new URL(request.url).hostname;
-  if (host === 'res' || host === 'shared') {
-    const from = request.referrer || request.headers.get('referer') || '';
-    if (!from.startsWith('cubiq://')) return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain' } });
-  }
+  // Dass nur interne Seiten diese Dateien laden können, stellt die Regel in shield.js sicher (dort wird die Anfrage
+  // der Seite zugeordnet, von der sie kommt). Eine Prüfung über die Herkunfts-Kopfzeile ist hier nicht möglich –
+  // sie fehlt zum Beispiel beim Neuladen.
   const body = await fs.promises.readFile(file); // funktioniert auch im gepackten Programm (asar)
   const headers = {
     'content-type': MIME[path.extname(file)] || 'application/octet-stream',
