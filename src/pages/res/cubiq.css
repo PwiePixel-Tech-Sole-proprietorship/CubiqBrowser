@@ -1,0 +1,453 @@
+/*
+ * Cubiq Browser – Grundlagen im Cubiq-Design (wie cubiq.studio und der Cubiq Launcher):
+ * dunkle Flächen mit einem Hauch Grün, das Grün aus dem Logo (#71a330) für Aktionen,
+ * Bernstein für „in Arbeit“ und helles Lime für „aktiv“.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("inter.woff2") format("woff2-variations");
+}
+
+:root {
+  --color-base-950: #0c100e;
+  --color-base-900: #111613;
+  --color-base-850: #161c18;
+  --color-base-800: #1d2520;
+  --color-base-750: #232c26;
+  --color-base-700: #29332c;
+  --color-base-600: #3d4a41;
+  --color-base-500: #5f6d63;
+  --color-base-400: #869489;
+  --color-base-300: #a6b2a9;
+  --color-base-200: #c5d0c8;
+  --color-base-100: #dbe3dd;
+  --color-base-50: #eef4ef;
+
+  --color-primary-200: #cde8a6;
+  --color-primary-300: #a9d46b;
+  --color-primary-400: #88bb45;
+  --color-primary-500: #71a330;
+  --color-primary-600: #5c8726;
+  --color-primary-900: #1a2810;
+  --color-on-primary: #0b1405;
+
+  --color-live-300: #d0f29b;
+  --color-live-400: #b4e46a;
+  --color-live-900: #22300f;
+
+  --color-caution-300: #f8cd7a;
+  --color-caution-400: #f0b44c;
+  --color-caution-900: #33260c;
+
+  --color-danger-300: #f4a6a0;
+  --color-danger-400: #ec7d74;
+  --color-danger-900: #3a1614;
+
+  --color-private-300: #c9b8f6;
+  --color-private-400: #a98cf0;
+  --color-private-900: #241b3a;
+
+  --font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Inter Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "JetBrains Mono", ui-monospace, monospace;
+
+  --glow-primary: color-mix(in srgb, var(--color-primary-500) 35%, transparent);
+  --cube-grid:
+    linear-gradient(30deg, color-mix(in srgb, var(--color-base-50) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(150deg, color-mix(in srgb, var(--color-base-50) 4%, transparent) 1px, transparent 1px);
+  --shadow-panel: 0 18px 48px -12px rgb(0 0 0 / 0.65), 0 0 0 1px var(--color-base-700);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-base-950);
+  color: var(--color-base-200);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, ul, ol, figure {
+  margin: 0;
+}
+
+ul, ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--color-primary-300);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+img, svg {
+  display: block;
+  max-width: 100%;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-primary-500) 35%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-base-700);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-sm {
+  width: 15px;
+  height: 15px;
+}
+.icon-lg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------------------------------------------------------------- Bausteine */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 36px;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--color-base-800);
+  color: var(--color-base-200);
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.btn:hover {
+  background: var(--color-base-700);
+  color: var(--color-base-50);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.btn-primary {
+  background: var(--color-primary-500);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.btn-primary:hover {
+  background: var(--color-primary-400);
+  color: var(--color-on-primary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 18px -8px var(--glow-primary);
+}
+.btn-danger {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--color-danger-400) 30%, var(--color-base-900));
+  color: var(--color-base-50);
+}
+.btn-ghost {
+  background: transparent;
+}
+.btn-ghost:hover {
+  background: var(--color-base-800);
+}
+.btn-sm {
+  height: 30px;
+  padding: 0 0.65rem;
+  font-size: 0.8125rem;
+}
+.btn-lg {
+  height: 44px;
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-base-300);
+  transition: background-color 0.15s, color 0.15s;
+}
+.btn-icon:hover {
+  background: var(--color-base-800);
+  color: var(--color-base-50);
+}
+.btn-icon:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-base-800);
+  background: var(--color-base-900);
+}
+
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.125rem 0.55rem;
+  font-size: 11px;
+  line-height: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--color-base-800);
+  color: var(--color-base-200);
+}
+.badge::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.badge-live {
+  background: var(--color-live-900);
+  color: var(--color-live-300);
+}
+.badge-live::before {
+  animation: live 2.4s ease-in-out infinite;
+}
+.badge-primary {
+  background: color-mix(in srgb, var(--color-primary-600) 22%, var(--color-base-900));
+  color: var(--color-primary-300);
+}
+.badge-caution {
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.badge-caution::before {
+  animation: live 1.2s ease-in-out infinite;
+}
+.badge-danger {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.badge-private {
+  background: var(--color-private-900);
+  color: var(--color-private-300);
+}
+.badge-plain::before {
+  display: none;
+}
+
+@keyframes live {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 currentColor; }
+  50% { opacity: 0.55; box-shadow: 0 0 0 3px transparent; }
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.heading {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  color: var(--color-base-50);
+}
+.kicker {
+  display: block;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-primary-300);
+}
+.muted {
+  color: var(--color-base-400);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+
+.input {
+  height: 38px;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-base-700);
+  background: var(--color-base-950);
+  padding: 0 0.75rem;
+  color: var(--color-base-50);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--color-base-500);
+}
+.input:focus {
+  border-color: var(--color-primary-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-500) 22%, transparent);
+}
+select.input {
+  padding-right: 2rem;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-base-400) 50%), linear-gradient(135deg, var(--color-base-400) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 16px, calc(100% - 11px) 16px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Schalter */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--color-base-700);
+  transition: background-color 0.18s;
+}
+.switch span::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-base-200);
+  transition: transform 0.18s cubic-bezier(0.3, 0.7, 0.4, 1.2), background-color 0.18s;
+}
+.switch input:checked + span {
+  background: var(--color-primary-500);
+}
+.switch input:checked + span::after {
+  transform: translateX(18px);
+  background: var(--color-on-primary);
+}
+.switch input:focus-visible + span {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+.cube-bg {
+  background-image: var(--cube-grid);
+  background-size: 34px 20px;
+}
+
+/* Buchstaben-Kachel statt Favicon (nichts wird dafür aus dem Netz geladen) */
+.letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  font-weight: 650;
+  color: var(--color-on-primary);
+  text-transform: uppercase;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(20px);
+  opacity: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--color-base-800);
+  color: var(--color-base-50);
+  box-shadow: var(--shadow-panel);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+  z-index: 100;
+  font-size: 0.875rem;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

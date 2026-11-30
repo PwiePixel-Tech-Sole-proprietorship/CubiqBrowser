@@ -1,0 +1,16 @@
+{
+  "name": "cubiq-vpn-server",
+  "version": "1.0.0",
+  "description": "Cubiq VPN – Server für den Cubiq Browser",
+  "author": "PwiePixel <github@pixelcst.tech>",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "token": "node server.mjs token"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}

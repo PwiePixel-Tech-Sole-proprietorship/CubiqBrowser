@@ -1,0 +1,87 @@
+{
+  "name": "cubiq-browser",
+  "productName": "Cubiq Browser",
+  "version": "1.0.0-beta.1",
+  "description": "Cubiq Browser – einfach, schnell, privat. Mit Tracker-Schutz und eingebautem Cubiq VPN.",
+  "author": {
+    "name": "PwiePixel",
+    "email": "github@pixelcst.tech"
+  },
+  "homepage": "https://cubiq.studio",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "electron": "45.2.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "studio.cubiq.browser",
+    "productName": "Cubiq Browser",
+    "copyright": "© PwiePixel · Cubiq Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Web",
+        "schemes": [
+          "http",
+          "https"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Cubiq Browser",
+      "artifactName": "CubiqBrowser-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CubiqBrowser-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "maintainer": "PwiePixel <github@pixelcst.tech>",
+      "mimeTypes": [
+        "x-scheme-handler/http",
+        "x-scheme-handler/https",
+        "text/html"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
+    }
+  }
+}

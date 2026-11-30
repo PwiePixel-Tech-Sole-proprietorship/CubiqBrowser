@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="page.newtab">Neuer Tab</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/newtab.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://shared/engines.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/newtab.js" defer></script>
+</head>
+<body>
+  <!-- Hintergrund: weicher Schein und ein nur angedeutetes Würfel-Raster -->
+  <div class="nt-backdrop" aria-hidden="true">
+    <div class="nt-grid cube-bg"></div>
+  </div>
+
+  <main class="nt">
+    <!-- Hero -->
+    <header class="nt-hero">
+      <img class="nt-logo" src="cubiq://res/logo.png" width="88" height="88" alt="">
+      <h1 class="nt-wordmark display">Cubiq <span>Browser</span></h1>
+      <p class="nt-tagline" data-i18n="ui.tagline"></p>
+      <span class="badge badge-private badge-plain nt-private-badge" id="private-badge" hidden>
+        <svg class="icon icon-sm"><use href="#i-mask"/></svg>
+        <span data-i18n="nt.privTitle"></span>
+      </span>
+    </header>
+
+    <!-- Suche -->
+    <form class="nt-search" id="search-form" role="search" novalidate>
+      <span class="nt-engine" id="engine">
+        <svg class="icon icon-sm"><use href="#i-search"/></svg>
+        <span class="nt-engine-name" id="engine-name"></span>
+      </span>
+      <input class="nt-search-input" id="search-input" type="text" name="q" maxlength="4000"
+             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+             data-i18n-placeholder="ui.addressPlaceholder" data-i18n-aria="ui.addressPlaceholder">
+      <button class="btn-icon nt-search-go" id="search-go" type="submit" data-i18n-title="sg.open" data-i18n-aria="sg.open">
+        <svg class="icon"><use href="#i-forward"/></svg>
+      </button>
+    </form>
+
+    <!-- Schnellzugriff -->
+    <section class="nt-section" aria-labelledby="shortcuts-title">
+      <h2 class="nt-sr" id="shortcuts-title" data-i18n="nt.shortcuts"></h2>
+      <ul class="nt-tiles" id="tiles"></ul>
+    </section>
+
+    <!-- Status: Shield, VPN, HTTPS bzw. privates Fenster -->
+    <section class="nt-section" aria-labelledby="status-title">
+      <h2 class="nt-sr" id="status-title" data-i18n="nt.status"></h2>
+      <div class="nt-status">
+        <article class="card nt-card" id="card-shield">
+          <header class="nt-card-head">
+            <span class="nt-card-icon"><svg class="icon"><use id="shield-icon" href="#i-shieldCheck"/></svg></span>
+            <h3 class="nt-card-title" data-i18n="ui.shield"></h3>
+            <span class="badge badge-plain" id="shield-badge"></span>
+          </header>
+          <p class="nt-count" id="shield-count">0</p>
+          <p class="nt-card-text" id="shield-text"></p>
+        </article>
+
+        <article class="card nt-card" id="card-vpn">
+          <header class="nt-card-head">
+            <span class="nt-card-icon"><svg class="icon"><use href="#i-vpn"/></svg></span>
+            <h3 class="nt-card-title" data-i18n="vpn.title"></h3>
+            <span class="badge badge-plain" id="vpn-badge" role="status"></span>
+          </header>
+          <p class="nt-card-text" id="vpn-text"></p>
+          <p class="nt-card-meta" id="vpn-meta" hidden></p>
+          <div class="nt-card-actions">
+            <button class="btn btn-sm" id="vpn-action" type="button"></button>
+            <button class="btn-icon nt-card-more" id="vpn-manage" type="button" data-i18n-title="vpn.manage" data-i18n-aria="vpn.manage" hidden>
+              <svg class="icon icon-sm"><use href="#i-settings"/></svg>
+            </button>
+          </div>
+        </article>
+
+        <article class="card nt-card" id="card-https">
+          <header class="nt-card-head">
+            <span class="nt-card-icon"><svg class="icon"><use id="https-icon" href="#i-lock"/></svg></span>
+            <h3 class="nt-card-title" data-i18n="nt.httpsTitle"></h3>
+            <span class="badge badge-plain" id="https-badge"></span>
+          </header>
+          <p class="nt-card-text" id="https-text"></p>
+        </article>
+
+        <article class="card nt-card nt-card-private" id="card-private" hidden>
+          <header class="nt-card-head">
+            <span class="nt-card-icon"><svg class="icon"><use href="#i-mask"/></svg></span>
+            <h3 class="nt-card-title" data-i18n="nt.privTitle"></h3>
+          </header>
+          <ul class="nt-points">
+            <li class="nt-point nt-point-yes">
+              <svg class="icon icon-sm"><use href="#i-check"/></svg>
+              <span data-i18n="nt.privDoes"></span>
+            </li>
+            <li class="nt-point nt-point-no">
+              <svg class="icon icon-sm"><use href="#i-close"/></svg>
+              <span data-i18n="nt.privDoesNot"></span>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Dezente Links zu den anderen Seiten des Browsers -->
+    <nav class="nt-footer" data-i18n-aria="nt.pages">
+      <button class="btn btn-ghost btn-sm nt-link" type="button" data-page="history">
+        <svg class="icon icon-sm"><use href="#i-history"/></svg><span data-i18n="page.history"></span>
+      </button>
+      <button class="btn btn-ghost btn-sm nt-link" type="button" data-page="bookmarks">
+        <svg class="icon icon-sm"><use href="#i-bookmark"/></svg><span data-i18n="page.bookmarks"></span>
+      </button>
+      <button class="btn btn-ghost btn-sm nt-link" type="button" data-page="downloads">
+        <svg class="icon icon-sm"><use href="#i-download"/></svg><span data-i18n="page.downloads"></span>
+      </button>
+      <button class="btn btn-ghost btn-sm nt-link" type="button" data-page="settings">
+        <svg class="icon icon-sm"><use href="#i-settings"/></svg><span data-i18n="page.settings"></span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- Dialog: Kachel hinzufügen -->
+  <dialog class="nt-dialog" id="add-dialog" aria-labelledby="add-title">
+    <form class="nt-dialog-form" id="add-form" novalidate>
+      <div class="nt-dialog-head">
+        <h2 class="nt-dialog-title" id="add-title" data-i18n="nt.addTitle"></h2>
+        <button class="btn-icon" id="add-close" type="button" data-i18n-title="ui.close" data-i18n-aria="ui.close">
+          <svg class="icon icon-sm"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <label class="nt-field">
+        <span class="nt-field-label" data-i18n="nt.addUrl"></span>
+        <input class="input" id="add-url" type="text" inputmode="url" maxlength="2000"
+               autocomplete="off" autocapitalize="off" spellcheck="false"
+               aria-describedby="add-error" data-i18n-placeholder="nt.addUrlPlaceholder">
+      </label>
+      <label class="nt-field">
+        <span class="nt-field-label" data-i18n="nt.addName"></span>
+        <input class="input" id="add-name" type="text" maxlength="60" autocomplete="off"
+               data-i18n-placeholder="nt.addNamePlaceholder">
+      </label>
+      <p class="nt-dialog-error" id="add-error" role="alert" hidden></p>
+      <div class="nt-dialog-actions">
+        <button class="btn btn-ghost" id="add-cancel" type="button" data-i18n="nt.cancel"></button>
+        <button class="btn btn-primary" id="add-submit" type="submit" data-i18n="nt.add"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

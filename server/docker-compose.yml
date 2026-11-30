@@ -1,0 +1,25 @@
+# Cubiq VPN – Server. Start: docker compose up -d --build
+# Schlüssel anlegen: docker compose exec cubiq-vpn node server.mjs token add <Name>
+services:
+  cubiq-vpn:
+    build: .
+    container_name: cubiq-vpn
+    restart: unless-stopped
+    environment:
+      VPN_NAME: "Cubiq VPN"
+      VPN_LOCATION: "Deutschland"
+      # BLOCKED_PORTS: "25,465,587,2525"   # Mail-Ports gegen Spam gesperrt
+      # MAX_CLIENTS_PER_TOKEN: "8"
+    volumes:
+      - cubiq-vpn-data:/data
+    # Ohne Cloudflare-Tunnel: Port nur lokal freigeben und einen Reverse-Proxy mit TLS davorsetzen (siehe README).
+    ports:
+      - "127.0.0.1:8090:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  cubiq-vpn-data:

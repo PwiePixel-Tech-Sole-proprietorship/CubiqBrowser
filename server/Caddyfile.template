@@ -1,0 +1,49 @@
+# Cubiq VPN – Caddy vor dem VPN-Server: holt und erneuert das TLS-Zertifikat (Let's Encrypt) selbst und reicht
+# nur /tunnel (WebSocket) und /health an den VPN-Container durch. Alles andere wird mit 404 beantwortet.
+#
+# Die Platzhalter {$VPN_HOST} und {$ACME_EMAIL} füllt Caddy beim Start aus der Umgebung des Containers
+# (siehe docker-compose.caddy.yml, Werte aus der .env). Es ist kein Ersetzen von Hand nötig.
+#
+# Wie der VPN-Server selbst schreibt Caddy keine besuchten Ziele mit: es gibt keine „log“-Anweisung, also nur
+# Start- und Fehlermeldungen (docker logs cubiq-vpn-caddy).
+{
+	# Die Konfiguration ändert sich nur über diese Datei und einen Neustart des Containers.
+	admin off
+
+	servers {
+		timeouts {
+			# Nur das Lesen der Kopfzeilen ist begrenzt (gegen hängende Verbindungen). Der Tunnel selbst hat
+			# keine Zeitgrenze: er bleibt auch ohne Datenverkehr offen.
+			read_header 15s
+			idle 5m
+		}
+	}
+}
+
+{$VPN_HOST} {
+	# E-Mail für Let's Encrypt (Ablaufwarnungen); darf leer sein.
+	tls {$ACME_EMAIL}
+
+	@vpn path /tunnel /health
+	handle @vpn {
+		reverse_proxy cubiq-vpn:8080 {
+			# Der VPN-Server liest die Adresse des Browsers aus X-Real-IP (für die Sperre nach falschen Schlüsseln).
+			# Von außen mitgeschickte Kopfzeilen dieser Art zählen nicht.
+			header_up X-Real-IP {remote_host}
+			header_up -CF-Connecting-IP
+
+			# Sofort weiterreichen, nichts puffern. Für den Tunnel (WebSocket) gilt keine Zeitgrenze, solange
+			# hier kein „stream_timeout“ gesetzt wird – der VPN-Server hält ihn alle 30 s mit einem Ping wach.
+			flush_interval -1
+
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+			}
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

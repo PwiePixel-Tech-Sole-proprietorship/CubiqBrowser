@@ -1,0 +1,672 @@
+/*
+ * Cubiq Browser – Startseite („Neuer Tab“).
+ * Baut auf cubiq.css auf und nutzt nur dessen Farben (bei Bedarf per color-mix gemischt).
+ */
+
+:root {
+  --nt-accent-soft: var(--color-primary-300);
+  --nt-glow: color-mix(in srgb, var(--color-primary-500) 20%, transparent);
+  --nt-glow-far: color-mix(in srgb, var(--color-live-400) 6%, transparent);
+  --nt-logo-glow: color-mix(in srgb, var(--color-primary-500) 38%, transparent);
+  --nt-surface: color-mix(in srgb, var(--color-base-900) 82%, transparent);
+  --nt-shade: color-mix(in srgb, var(--color-base-950) 85%, transparent);
+  --nt-ring: color-mix(in srgb, var(--color-primary-500) 22%, transparent);
+  --nt-line: color-mix(in srgb, var(--color-primary-200) 5%, transparent);
+}
+
+/* Privates Fenster: derselbe Aufbau, aber violetter Schein */
+:root.private {
+  --nt-accent-soft: var(--color-private-300);
+  --nt-glow: color-mix(in srgb, var(--color-private-400) 22%, transparent);
+  --nt-glow-far: color-mix(in srgb, var(--color-private-300) 7%, transparent);
+  --nt-logo-glow: color-mix(in srgb, var(--color-private-400) 40%, transparent);
+  --nt-line: color-mix(in srgb, var(--color-private-300) 6%, transparent);
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  overflow-x: hidden;
+}
+
+/* Nur für Vorlese-Programme sichtbar */
+.nt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Hintergrund */
+
+.nt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(62rem 30rem at 50% -8rem, var(--nt-glow), transparent 70%),
+    radial-gradient(44rem 26rem at 88% 112%, var(--nt-glow-far), transparent 70%);
+}
+
+.nt-grid {
+  position: absolute;
+  inset: 0;
+  /* Durchgehende Linien statt der Punkte aus --cube-grid: so liest sich das Raster als Würfel-Fläche. */
+  background-image:
+    repeating-linear-gradient(30deg, var(--nt-line) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(150deg, var(--nt-line) 0 1px, transparent 1px 30px);
+  background-size: auto;
+  /* Das Raster läuft nach unten und zu den Seiten weich aus – es soll nur angedeutet sein. */
+  -webkit-mask-image: radial-gradient(ellipse 78% 64% at 50% 0%, var(--color-base-950) 0%, transparent 80%);
+  mask-image: radial-gradient(ellipse 78% 64% at 50% 0%, var(--color-base-950) 0%, transparent 80%);
+}
+
+/* ---------------------------------------------------------------- Grundaufbau */
+
+.nt {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  width: 100%;
+  max-width: 880px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 7vh, 5rem) 1.5rem 1rem;
+  opacity: 0;
+}
+
+/* Erst zeigen, wenn Sprache und Daten da sind – so springt nichts. */
+:root.ready .nt {
+  opacity: 1;
+  transition: opacity 0.28s ease-out;
+}
+/* Falls das Skript ausfällt, bleibt die Seite nicht leer. */
+:root:not(.ready) .nt {
+  animation: nt-failsafe 0.01s 2s forwards;
+}
+@keyframes nt-failsafe {
+  to {
+    opacity: 1;
+  }
+}
+
+.nt-section {
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- Hero */
+
+.nt-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.nt-logo {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 1rem;
+  filter: drop-shadow(0 14px 30px var(--nt-logo-glow));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.nt-wordmark {
+  font-size: clamp(1.9rem, 1.3rem + 2.4vw, 2.625rem);
+  line-height: 1.1;
+  color: var(--color-base-50);
+}
+.nt-wordmark span {
+  font-weight: 400;
+  color: var(--nt-accent-soft);
+}
+
+.nt-tagline {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  letter-spacing: 0.02em;
+  color: var(--color-base-400);
+}
+
+.nt-private-badge {
+  margin-top: 0.875rem;
+  padding: 0.25rem 0.7rem;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- Suche */
+
+.nt-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  max-width: 680px;
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 0.5rem 0 0.625rem;
+  border: 1px solid var(--color-base-700);
+  border-radius: 0.75rem;
+  background: var(--nt-surface);
+  box-shadow: 0 20px 44px -26px var(--nt-shade);
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.nt-search:hover {
+  border-color: var(--color-base-600);
+}
+.nt-search:focus-within {
+  border-color: var(--color-primary-500);
+  background: var(--color-base-900);
+  box-shadow: 0 0 0 3px var(--nt-ring), 0 20px 44px -26px var(--nt-shade);
+}
+
+/* Etikett mit dem Namen der eingestellten Suchmaschine */
+.nt-engine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  max-width: 40%;
+  height: 32px;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--color-base-800);
+  color: var(--color-base-300);
+  font-size: 0.75rem;
+  font-weight: 500;
+  user-select: none;
+}
+.nt-engine-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nt-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-base-50);
+  font-size: 1.0625rem;
+}
+.nt-search-input::placeholder {
+  color: var(--color-base-500);
+}
+/* Der Fokus wird am ganzen Feld gezeigt (siehe .nt-search:focus-within). */
+.nt-search-input:focus-visible {
+  outline: none;
+}
+
+.nt-search-go {
+  width: 40px;
+  height: 40px;
+  color: var(--color-base-400);
+}
+.nt-search-go:hover,
+.nt-search.has-text .nt-search-go {
+  background: var(--color-primary-500);
+  color: var(--color-on-primary);
+}
+.nt-search.has-text .nt-search-go:hover {
+  background: var(--color-primary-400);
+}
+
+/* ---------------------------------------------------------------- Kacheln (Schnellzugriff) */
+
+.nt-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.nt-tile {
+  position: relative;
+  min-width: 0;
+}
+
+.nt-tile-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 1rem 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--color-base-200);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.nt-tile-open:hover,
+.nt-tile:focus-within .nt-tile-open {
+  border-color: var(--color-base-800);
+  background: var(--nt-surface);
+  color: var(--color-base-50);
+}
+
+.nt-tile-icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  box-shadow: 0 10px 20px -12px var(--nt-shade);
+  transition: transform 0.18s cubic-bezier(0.3, 0.7, 0.4, 1.2);
+}
+.nt-tile-open:hover .nt-tile-icon {
+  transform: translateY(-2px);
+}
+.nt-tile-open:active .nt-tile-icon {
+  transform: scale(0.96);
+}
+
+/* Buchstaben-Kachel: Farbe aus dem Hostnamen (data-tone), mit einem feinen Lichtkante-Verlauf */
+.nt-tile-icon .letter {
+  --tone: var(--color-primary-500);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--color-base-50) 26%, transparent), transparent 58%),
+    var(--tone);
+}
+.letter[data-tone="1"] { --tone: var(--color-live-400); }
+.letter[data-tone="2"] { --tone: var(--color-caution-400); }
+.letter[data-tone="3"] { --tone: color-mix(in oklch, var(--color-private-400), var(--color-live-400)); }
+.letter[data-tone="4"] { --tone: var(--color-private-400); }
+.letter[data-tone="5"] { --tone: color-mix(in oklch, var(--color-private-400), var(--color-danger-400)); }
+.letter[data-tone="6"] { --tone: var(--color-primary-400); }
+.letter[data-tone="7"] { --tone: color-mix(in oklch, var(--color-private-400) 25%, var(--color-live-400)); }
+
+.nt-tile-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+/* Kleines Kreuz zum Entfernen – erscheint beim Überfahren oder wenn die Kachel den Fokus hat */
+.nt-tile-remove {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-base-700);
+  color: var(--color-base-200);
+  opacity: 0;
+  transition: opacity 0.15s, background-color 0.15s, color 0.15s;
+}
+.nt-tile-remove .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+.nt-tile:hover .nt-tile-remove,
+.nt-tile:focus-within .nt-tile-remove {
+  opacity: 1;
+}
+.nt-tile-remove:hover {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+@media (hover: none) {
+  .nt-tile-remove {
+    opacity: 0.75;
+  }
+}
+
+/* „+ Hinzufügen“ */
+.nt-tile-add .nt-tile-open {
+  color: var(--color-base-400);
+}
+.nt-tile-add .nt-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--color-base-600);
+  background: color-mix(in srgb, var(--color-base-800) 60%, transparent);
+  color: var(--nt-accent-soft);
+  box-shadow: none;
+}
+.nt-tile-add .nt-tile-open:hover .nt-tile-icon,
+.nt-tile-add .nt-tile-open:focus-visible .nt-tile-icon {
+  border-color: var(--color-primary-500);
+  color: var(--color-primary-300);
+}
+
+/* ---------------------------------------------------------------- Status-Karten */
+
+.nt-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.nt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem;
+  background: var(--nt-surface);
+}
+
+.nt-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 28px;
+}
+
+.nt-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-primary-600) 22%, var(--color-base-900));
+  color: var(--color-primary-300);
+}
+.nt-card-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+.nt-card.is-off .nt-card-icon {
+  background: var(--color-base-800);
+  color: var(--color-base-400);
+}
+.nt-card.is-live .nt-card-icon {
+  background: var(--color-live-900);
+  color: var(--color-live-300);
+}
+.nt-card.is-busy .nt-card-icon {
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.nt-card.is-error .nt-card-icon {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+
+.nt-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-base-50);
+}
+
+.nt-count {
+  margin-top: 0.125rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-50);
+}
+.nt-card.is-off .nt-count {
+  color: var(--color-base-400);
+}
+
+.nt-card-text {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-base-400);
+  overflow-wrap: anywhere;
+}
+
+.nt-card-meta {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-base-500);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.nt-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: auto;
+  padding-top: 0.375rem;
+}
+.nt-card-actions .btn.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.nt-card-more {
+  width: 30px;
+  height: 30px;
+  color: var(--color-base-400);
+}
+
+/* Privates Fenster: was es tut und was nicht */
+.nt-card-private {
+  border-color: color-mix(in srgb, var(--color-private-400) 28%, var(--color-base-800));
+}
+.nt-card-private .nt-card-icon {
+  background: var(--color-private-900);
+  color: var(--color-private-300);
+}
+.nt-points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.nt-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-base-300);
+}
+.nt-point .icon {
+  margin-top: 0.15rem;
+  stroke-width: 2.2;
+}
+.nt-point-yes .icon {
+  color: var(--color-live-400);
+}
+.nt-point-no .icon {
+  color: var(--color-caution-400);
+}
+
+/* ---------------------------------------------------------------- Links unten */
+
+.nt-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+.nt-link {
+  color: var(--color-base-400);
+  font-weight: 450;
+}
+.nt-link:hover {
+  color: var(--color-base-50);
+}
+
+/* ---------------------------------------------------------------- Dialog „Kachel hinzufügen“ */
+
+.nt-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--color-base-900);
+  color: var(--color-base-200);
+  box-shadow: var(--shadow-panel);
+}
+.nt-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-base-950) 70%, transparent);
+  backdrop-filter: blur(3px);
+}
+.nt-dialog[open] {
+  animation: nt-dialog-in 0.18s ease-out;
+}
+@keyframes nt-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+.nt-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+.nt-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: -0.25rem -0.375rem 0 0;
+}
+.nt-dialog-title {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-base-50);
+}
+
+.nt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.nt-field-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-base-300);
+}
+.nt-field .input[aria-invalid="true"] {
+  border-color: var(--color-danger-400);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger-400) 20%, transparent);
+}
+
+.nt-dialog-error {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.nt-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+/* ---------------------------------------------------------------- Schmale Fenster */
+
+@media (max-width: 760px) {
+  .nt {
+    gap: 1.5rem;
+    padding-inline: 1rem;
+  }
+  .nt-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nt-status {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .nt-logo {
+    width: 72px;
+    height: 72px;
+  }
+  .nt-search {
+    height: 52px;
+  }
+  .nt-search-input {
+    font-size: 1rem;
+  }
+  .nt-engine {
+    max-width: 7.5rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .nt-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .nt-engine-name {
+    display: none;
+  }
+}
+
+/* Niedrige Fenster: Hero kompakter, damit Suche und Kacheln sichtbar bleiben */
+@media (max-height: 620px) {
+  .nt {
+    gap: 1.25rem;
+    padding-top: 1.25rem;
+  }
+  .nt-logo {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0.625rem;
+  }
+}
+
+/* ---------------------------------------------------------------- Weniger Bewegung */
+
+@media (prefers-reduced-motion: reduce) {
+  :root.ready .nt,
+  .nt-search,
+  .nt-tile-open,
+  .nt-tile-icon,
+  .nt-tile-remove {
+    transition: none;
+  }
+  .nt-tile-open:hover .nt-tile-icon,
+  .nt-tile-open:active .nt-tile-icon {
+    transform: none;
+  }
+  .nt-dialog[open] {
+    animation: none;
+  }
+  .nt .badge::before {
+    animation: none;
+  }
+}

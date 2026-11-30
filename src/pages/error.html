@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seite nicht erreichbar</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/lists.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/error.js" defer></script>
+</head>
+<body>
+  <!-- Fehlerseite des Cubiq Browsers. Texte kommen aus error.js (Deutsch/Englisch). Die Adresse aus der
+       Abfrage (?url=…) ist fremd und wird von error.js nur als Text eingesetzt. -->
+  <div class="lp-backdrop cube-bg" aria-hidden="true"></div>
+
+  <main class="err">
+    <div class="err-box">
+      <div class="err-brand">
+        <img src="cubiq://res/logo-64.png" width="28" height="28" alt="">
+        <span class="kicker">Cubiq Browser</span>
+      </div>
+
+      <section class="card err-card" aria-labelledby="title">
+        <div class="err-icon" id="icon" aria-hidden="true"><svg class="icon"><use href="#i-globe"/></svg></div>
+        <h1 class="heading" id="title">Seite nicht erreichbar</h1>
+        <p class="err-text" id="text"></p>
+        <p class="err-url" id="url" hidden></p>
+        <ul class="err-tips" id="tips" hidden></ul>
+
+        <!-- Cubiq VPN ist an, aber nicht verbunden -->
+        <div class="err-note is-caution" id="vpn-note" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-vpn"/></svg>
+          <div class="err-note-body">
+            <p class="err-note-title">
+              <span data-i18n="vpn.title">Cubiq VPN</span>
+              <span class="badge" id="vpn-badge" role="status"></span>
+            </p>
+            <p class="err-note-text" id="vpn-text"></p>
+            <button class="btn btn-sm" id="vpn-settings" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-settings"/></svg>
+              <span data-i18n="err.vpn.settings">VPN-Einstellungen öffnen</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="err-actions">
+          <button class="btn btn-primary btn-lg" id="retry" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-reload"/></svg>
+            <span id="retry-label">Erneut versuchen</span>
+          </button>
+        </div>
+
+        <!-- „Nur HTTPS“ hat umgestellt, die Seite kann aber kein HTTPS -->
+        <div class="err-note is-danger" id="http-note" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-unlock"/></svg>
+          <div class="err-note-body">
+            <p class="err-note-title">
+              <span data-i18n="err.http.title">Ohne Verschlüsselung öffnen?</span>
+              <span class="badge badge-danger badge-plain" data-i18n="site.notSecureShort">Nicht sicher</span>
+            </p>
+            <p class="err-note-text" id="http-text"></p>
+            <button class="btn btn-danger btn-sm" id="http-open" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-warn"/></svg>
+              <span data-i18n="err.http.open">Trotzdem ohne Verschlüsselung öffnen</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="err-code" id="code"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
