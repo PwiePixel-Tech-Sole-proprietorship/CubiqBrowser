@@ -202,6 +202,13 @@ erst, wenn die Verbindung klappt. Alle anderen wählen unter Einstellungen → *
 Servern aus, schalten das VPN über die Schaltfläche neben der Adressleiste ein und aus und können mit „Meine IP
 prüfen“ sehen, welche Adresse Webseiten gerade sehen.
 
+## Seiten übersetzen
+
+Auf öffentlichen Webseiten steht in der Adressleiste ein Übersetzen-Symbol. Ein Klick, Zielsprache wählen – die Seite
+wird über **Google Übersetzer** neu geladen; „Original anzeigen“ führt zurück. Dafür geht die Adresse der Seite an
+Google (nur auf Klick, nie von selbst). Seiten, für die man angemeldet sein muss, und Adressen im eigenen Netz lassen
+sich so nicht übersetzen. Mit Cubiq VPN läuft auch das durch den Tunnel.
+
 ## Admin-Bereich
 
 Die Verwaltung des Browsers liegt unter der Adresse `cubiq://admin`. **Im Browser führt nichts dorthin** – kein
@@ -246,9 +253,31 @@ Passwörter erzeugen.
 - Die Passwörter liegen nur auf diesem Gerät, einzeln verschlüsselt über den Schlüsselbund des Systems (Windows DPAPI,
   macOS-Schlüsselbund, unter Linux z. B. GNOME-Schlüsselbund). Fehlt ein Schlüsselbund, wird mit einem Schlüssel aus
   einer nur für den Benutzer lesbaren Datei im Profil verschlüsselt – schwächer, aber nie Klartext.
-- Es gibt keine Synchronisierung und kein Hauptpasswort: Wer am angemeldeten Benutzerkonto des Rechners sitzt, kann
-  die Passwörter im Browser ansehen.
+- Es gibt keine Synchronisierung. Ohne Hauptpasswort (siehe unten) kann jeder, der am angemeldeten Benutzerkonto des
+  Rechners sitzt, die Passwörter im Browser ansehen.
 - In privaten Fenstern wird ausgefüllt, aber nichts Neues gespeichert.
+
+### Schlüssel-Symbol in der Adressleiste
+
+Gibt es für die Seite im Tab etwas im Tresor, erscheint in der Adressleiste ein Schlüssel. Ein Klick zeigt die Konten
+dieser Seite: ausfüllen, Passwort kopieren, 2-Faktor-Code kopieren. Ist der Tresor gesperrt, fragt das Feld dort nach
+dem Hauptpasswort.
+
+### Hauptpasswort
+
+Auf der Passwort-Seite lässt sich ein **Hauptpasswort** festlegen (mindestens 8 Zeichen). Dann sind alle Passwörter
+und 2-Faktor-Geheimnisse mit einem Tresorschlüssel verschlüsselt, der sich nur mit dem Hauptpasswort öffnen lässt
+(scrypt und AES-256-GCM). Der Tresor ist gesperrt nach dem Start des Browsers, nach „Jetzt sperren“ und nach
+15 Minuten ohne Benutzung; solange wird nichts ausgefüllt, angezeigt oder kopiert. Nach fünf falschen Eingaben gibt
+es eine wachsende Wartezeit.
+
+- Ohne das Hauptpasswort kommt niemand an die Inhalte – auch nicht über die Dateien im Profil.
+- Es lässt sich **nicht wiederherstellen**. Wer es vergisst, kann den Tresor nur zurücksetzen; dabei wird alles
+  gelöscht.
+- Seitenadressen und Benutzernamen bleiben lesbar gespeichert (damit das Schlüssel-Symbol auch bei gesperrtem Tresor
+  erscheinen kann); geschützt sind die Passwörter und 2-Faktor-Geheimnisse.
+- Das Hauptpasswort schützt gespeicherte Daten. Gegen Schadsoftware, die auf dem Rechner mitliest, während der Tresor
+  offen ist, hilft es nicht.
 
 ### 2-Faktor-Codes
 
@@ -316,6 +345,8 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
   Start, wenn die Liste fehlt oder älter als drei Tage ist, sowie auf Knopfdruck (Vorgabe:
   `raw.githubusercontent.com`). Abschaltbar unter Einstellungen → Cubiq Shield.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
+- **Übersetzen:** nur auf Klick – die Seite wird dann über `translate.google.com` geladen (die Adresse der Seite geht
+  an Google).
 - **DNS-over-HTTPS:** Chromium läuft im Modus „automatic“ – Namen werden verschlüsselt über Quad9
   (`dns.quad9.net`) bzw. Cloudflare (`cloudflare-dns.com`) aufgelöst, sonst über das DNS des Systems. Mit Cubiq VPN
   löst stattdessen der VPN-Server die Namen auf.

@@ -157,6 +157,12 @@ function start() {
     data.events.on('shortcuts', () => toInternalPages('shortcuts', data.listShortcuts()));
     admin.events.on('change', (state) => toInternalPages('admin', state));
     passwords.events.on('change', (list) => toInternalPages('passwords', list));
+    // Tresor gesperrt/entsperrt oder Einträge geändert: Seiten und Schlüssel-Symbol nachziehen.
+    passwords.events.on('state', (state) => {
+      toInternalPages('passwords-state', state);
+      win.broadcast('pw-state', state);
+    });
+    passwords.events.on('change', () => win.eachTab((tab, w) => w.update(tab)));
     addons.events.on('change', (list) => {
       win.broadcast('addons', list);
       toInternalPages('addons', list);

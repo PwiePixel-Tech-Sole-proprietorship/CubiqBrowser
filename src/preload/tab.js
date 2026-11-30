@@ -116,6 +116,18 @@ function passwordManager() {
     }
   }
 
+  // Ausfüllen auf Wunsch (Klick auf „Ausfüllen“ beim Schlüssel-Symbol): der Browser schickt die Anmeldedaten.
+  ipcRenderer.on('pw:fill-now', (event, login) => {
+    const pass = passwordFields()[0];
+    if (pass && login && typeof login.password === 'string') {
+      fill(login, pass);
+      return;
+    }
+    // Erst nur das Benutzerfeld da (zweistufige Anmeldung): wenigstens den Benutzernamen eintragen.
+    const user = [...document.querySelectorAll('input')].find((el) => visible(el) && ['text', 'email'].includes((el.getAttribute('type') || 'text').toLowerCase()) && !el.value);
+    if (user && login && login.username) setValue(user, login.username);
+  });
+
   // ----------------------------------------------------------- Abgeschickte Anmeldung melden
 
   let lastSent = '';

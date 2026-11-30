@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = {
   vpnServers: [], // { id, name, url, token (verschlüsselt, base64), location }
   passwordSave: true, // Speichern von Passwörtern anbieten
   passwordAutofill: true, // Anmeldedaten automatisch ausfüllen
+  translateTo: '', // zuletzt gewählte Zielsprache beim Übersetzen (leer = Sprache des Browsers)
   settingsVersion: 2,
 };
 

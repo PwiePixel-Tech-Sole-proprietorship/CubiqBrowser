@@ -3,6 +3,11 @@
 // Schlüsselbund des Systems (Windows: DPAPI, macOS: Schlüsselbund, Linux: GNOME-Schlüsselbund/KWallet).
 // Bietet das System keinen Schlüsselbund (manche Linux-Systeme), wird mit einem zufälligen Schlüssel verschlüsselt,
 // der in einer nur für den Benutzer lesbaren Datei im Profil liegt – schwächer, aber nie Klartext.
+//
+// Hauptpasswort (freiwillig): Ist eines gesetzt, sind alle Passwörter und 2-Faktor-Geheimnisse mit einem
+// Tresorschlüssel verschlüsselt, der selbst nur mit dem Hauptpasswort zu öffnen ist (scrypt + AES-256-GCM).
+// Nach dem Start, nach dem Sperren und nach 15 Minuten ohne Benutzung ist der Tresor zu – ohne das Hauptpasswort
+// kommt dann niemand an die Inhalte, auch nicht über die Dateien im Profil. Das Passwort ist nicht wiederherstellbar.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +18,14 @@ const store = require('./store');
 const totp = require('./totp');
 
 const events = new EventEmitter();
-let vault = { entries: [], never: [] };
+let vault = { entries: [], never: [], master: null };
+let vaultKey = null; // Tresorschlüssel im Speicher – nur solange entsperrt
+let unlockedUntil = 0;
+let lockTimer = null;
+let unlockFails = 0;
+let unlockBlockedUntil = 0;
+const IDLE_MS = 15 * 60 * 1000;
+const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 96 * 1024 * 1024 };
 
 function init() {
   const data = store.load('passwords', { entries: [], never: [] });
@@ -22,7 +34,152 @@ function init() {
       (e) => e && typeof e.id === 'string' && typeof e.origin === 'string' && typeof e.secret === 'string',
     ),
     never: (Array.isArray(data.never) ? data.never : []).filter((o) => typeof o === 'string'),
+    master: data.master && typeof data.master.salt === 'string' && typeof data.master.wrapped === 'string' ? { salt: data.master.salt, wrapped: data.master.wrapped } : null,
   };
+}
+
+// ------------------------------------------------------------- Hauptpasswort
+
+function hasMaster() {
+  return Boolean(vault.master);
+}
+
+function isLocked() {
+  if (!hasMaster()) return false;
+  if (vaultKey && Date.now() > unlockedUntil) lock();
+  return !vaultKey;
+}
+
+function state() {
+  return { available: true, protection: protection(), hasMaster: hasMaster(), locked: isLocked(), count: vault.entries.length };
+}
+
+function stateChanged() {
+  events.emit('state', state());
+  events.emit('change', list());
+}
+
+function keepOpen() {
+  if (!vaultKey) return;
+  unlockedUntil = Date.now() + IDLE_MS;
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => isLocked(), IDLE_MS + 500);
+  lockTimer.unref?.();
+}
+
+function lock() {
+  if (!vaultKey) return state();
+  vaultKey.fill(0);
+  vaultKey = null;
+  unlockedUntil = 0;
+  clearTimeout(lockTimer);
+  stateChanged();
+  return state();
+}
+
+function deriveKey(password, saltHex) {
+  return crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), 32, SCRYPT);
+}
+
+function seal(key, plain) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
+}
+
+function unseal(key, sealed) {
+  const raw = Buffer.from(sealed, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
+}
+
+// Prüft das Hauptpasswort und liefert den Tresorschlüssel (oder null).
+function openWith(password) {
+  if (!vault.master || typeof password !== 'string' || !password || password.length > 256) return null;
+  try {
+    const key = unseal(deriveKey(password, vault.master.salt), vault.master.wrapped);
+    return key.length === 32 ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+function unlock(password) {
+  if (!hasMaster()) return { ok: true };
+  const wait = unlockBlockedUntil - Date.now();
+  if (wait > 0) return { ok: false, error: 'locked', retryInSeconds: Math.ceil(wait / 1000) };
+  const key = openWith(password);
+  if (!key) {
+    unlockFails++;
+    if (unlockFails >= 5) {
+      unlockBlockedUntil = Date.now() + Math.min(600, 30 * 2 ** (unlockFails - 5)) * 1000;
+      return { ok: false, error: 'locked', retryInSeconds: Math.ceil((unlockBlockedUntil - Date.now()) / 1000) };
+    }
+    return { ok: false, error: 'wrong' };
+  }
+  unlockFails = 0;
+  vaultKey = key;
+  keepOpen();
+  stateChanged();
+  return { ok: true };
+}
+
+// Hauptpasswort setzen oder ändern. Beim Ändern bleibt der Tresorschlüssel, nur seine Verpackung wechselt.
+function setMaster(newPassword, currentPassword) {
+  if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 256) return { ok: false, error: 'weak' };
+  let key;
+  if (hasMaster()) {
+    key = openWith(currentPassword);
+    if (!key) return { ok: false, error: 'wrong' };
+  } else {
+    key = crypto.randomBytes(32);
+    const plain = vault.entries.map((e) => ({ secret: e.secret ? decrypt(e.secret) : '', totp: e.totp ? decrypt(e.totp) : '' }));
+    vaultKey = key;
+    vault.entries.forEach((e, i) => {
+      if (e.secret) e.secret = `mk:${seal(key, Buffer.from(plain[i].secret, 'utf8'))}`;
+      if (e.totp) e.totp = `mk:${seal(key, Buffer.from(plain[i].totp, 'utf8'))}`;
+    });
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  vault.master = { salt, wrapped: seal(deriveKey(newPassword, salt), key) };
+  vaultKey = key;
+  keepOpen();
+  store.save('passwords', () => vault, 0);
+  stateChanged();
+  return { ok: true };
+}
+
+// Hauptpasswort entfernen: zurück zum Schutz über den Schlüsselbund des Systems.
+function removeMaster(currentPassword) {
+  if (!hasMaster()) return { ok: true };
+  const key = openWith(currentPassword);
+  if (!key) return { ok: false, error: 'wrong' };
+  vaultKey = key;
+  const plain = vault.entries.map((e) => ({ secret: e.secret ? decrypt(e.secret) : '', totp: e.totp ? decrypt(e.totp) : '' }));
+  vault.master = null;
+  vaultKey = null;
+  clearTimeout(lockTimer);
+  vault.entries.forEach((e, i) => {
+    if (e.secret) e.secret = encrypt(plain[i].secret);
+    if (e.totp) e.totp = encrypt(plain[i].totp);
+  });
+  store.save('passwords', () => vault, 0);
+  stateChanged();
+  return { ok: true };
+}
+
+// Hauptpasswort vergessen: Es gibt keinen Weg hinein – nur alles löschen und neu anfangen.
+function reset() {
+  vault = { entries: [], never: vault.never, master: null };
+  if (vaultKey) vaultKey.fill(0);
+  vaultKey = null;
+  unlockFails = 0;
+  unlockBlockedUntil = 0;
+  store.save('passwords', () => vault, 0);
+  stateChanged();
+  return state();
 }
 
 function persist() {
@@ -67,6 +224,11 @@ function protection() {
 }
 
 function encrypt(text) {
+  if (hasMaster()) {
+    if (isLocked()) throw new Error('locked');
+    keepOpen();
+    return `mk:${seal(vaultKey, Buffer.from(String(text), 'utf8'))}`;
+  }
   if (systemStore()) return `ss:${safeStorage.encryptString(String(text)).toString('base64')}`;
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', keyFile(), iv);
@@ -76,6 +238,11 @@ function encrypt(text) {
 
 function decrypt(secret) {
   try {
+    if (secret.startsWith('mk:')) {
+      if (!vaultKey || isLocked()) return '';
+      keepOpen();
+      return unseal(vaultKey, secret.slice(3)).toString('utf8');
+    }
     if (secret.startsWith('ss:')) return safeStorage.decryptString(Buffer.from(secret.slice(3), 'base64'));
     if (secret.startsWith('kf:')) {
       const raw = Buffer.from(secret.slice(3), 'base64');
@@ -120,7 +287,9 @@ function publicEntry(e) {
   };
 }
 
+// Solange der Tresor gesperrt ist, gibt es keine Liste – die Seite zeigt dann nur die Abfrage des Hauptpassworts.
 function list() {
+  if (isLocked()) return [];
   return vault.entries.map(publicEntry).sort((a, b) => (b.used || b.updated) - (a.used || a.updated));
 }
 
@@ -133,8 +302,22 @@ function find(origin, username) {
 }
 
 // Für das automatische Ausfüllen: Anmeldedaten einer Seite, zuletzt benutzte zuerst.
+// Was es für eine Seite gibt – ohne Geheimnisse, auch bei gesperrtem Tresor (für das Schlüssel-Symbol).
+function siteInfo(origin) {
+  const mine = origin ? vault.entries.filter((e) => e.origin === origin) : [];
+  return {
+    count: mine.length,
+    locked: isLocked(),
+    hasMaster: hasMaster(),
+    logins: isLocked() ? [] : mine
+      .sort((a, b) => (b.used || b.updated || 0) - (a.used || a.updated || 0))
+      .slice(0, 8)
+      .map((e) => ({ id: e.id, username: e.username || '', hasPassword: Boolean(e.secret), hasTotp: Boolean(e.totp) })),
+  };
+}
+
 function loginsFor(origin) {
-  if (!origin || !available()) return [];
+  if (!origin || !available() || isLocked()) return [];
   return vault.entries
     .filter((e) => e.origin === origin)
     .sort((a, b) => (b.used || b.updated || 0) - (a.used || a.updated || 0))
@@ -145,6 +328,7 @@ function loginsFor(origin) {
 
 function save({ origin, username, password }) {
   if (!available()) throw new Error('unavailable');
+  if (isLocked()) throw new Error('locked');
   const o = originOf(origin);
   if (!o) throw new Error('bad-url');
   const user = String(username || '').slice(0, 300);
@@ -317,6 +501,6 @@ function generate(length = 20) {
 }
 
 module.exports = {
-  events, init, available, protection, originOf, list, count, loginsFor, save, compare, touch, update, remove, reveal, copy,
+  events, init, available, protection, originOf, state, hasMaster, isLocked, unlock, lock, setMaster, removeMaster, reset, siteInfo, list, count, loginsFor, save, compare, touch, update, remove, reveal, copy,
   neverList, neverAdd, neverRemove, isNever, generate, totpSave, totpSet, totpRemove, totpCode, totpFor,
 };
