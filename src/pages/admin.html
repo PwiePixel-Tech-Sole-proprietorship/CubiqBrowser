@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin-Bereich</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/settings.css">
+  <link rel="stylesheet" href="cubiq://res/admin.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/admin.js" defer></script>
+</head>
+<body>
+  <!-- Admin-Bereich des Cubiq Browsers: VPN-Server, Add-ons und das Admin-Passwort.
+       Texte kommen aus admin.js (Deutsch/Englisch), Werte über window.cubiq. Aufbau und Bausteine wie in den Einstellungen. -->
+  <div class="set-backdrop cube-bg" aria-hidden="true"></div>
+
+  <p class="set-error adm-load-error" id="load-error" role="alert" hidden></p>
+
+  <!-- ============================================================ Tür: einrichten oder anmelden -->
+  <main class="adm-gate" id="gate" hidden>
+    <div class="card adm-gate-card">
+      <header class="adm-gate-head">
+        <img src="cubiq://res/logo-64.png" width="48" height="48" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" id="gate-title" tabindex="-1">Admin-Bereich</h1>
+        </div>
+      </header>
+
+      <p class="adm-notice" id="gate-notice" role="status" hidden></p>
+
+      <!-- Noch kein Admin-Passwort: einrichten -->
+      <form class="adm-gate-form" id="setup-form" novalidate aria-labelledby="gate-title" hidden>
+        <p class="adm-gate-lead" data-i18n="adm.setup.lead"></p>
+        <div class="field">
+          <label for="setup-pass" data-i18n="adm.setup.pass">Neues Admin-Passwort</label>
+          <div class="field-line">
+            <input class="input" id="setup-pass" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-setup-pass setup-error">
+            <button class="btn-icon" type="button" data-reveal="setup-pass setup-repeat" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          </div>
+          <p class="field-hint" id="d-setup-pass" data-i18n="adm.setup.passHint"></p>
+        </div>
+        <div class="field">
+          <label for="setup-repeat" data-i18n="adm.setup.repeat">Passwort wiederholen</label>
+          <input class="input" id="setup-repeat" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="setup-error">
+        </div>
+        <p class="adm-callout adm-callout-slim"><svg class="icon"><use href="#i-warn"/></svg><span data-i18n="adm.setup.warn"></span></p>
+        <p class="row-note error" id="setup-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" id="setup-submit" type="submit"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="adm.setup.submit">Admin-Passwort festlegen</span></button>
+        </div>
+      </form>
+
+      <!-- Eingerichtet, aber gesperrt: anmelden -->
+      <form class="adm-gate-form" id="login-form" novalidate aria-labelledby="gate-title" hidden>
+        <p class="adm-gate-lead" data-i18n="adm.login.lead"></p>
+        <div class="field">
+          <label for="login-pass" data-i18n="adm.login.pass">Admin-Passwort</label>
+          <div class="field-line">
+            <input class="input" id="login-pass" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="login-error login-wait">
+            <button class="btn-icon" type="button" data-reveal="login-pass" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          </div>
+        </div>
+        <p class="row-note error" id="login-error" role="alert" hidden></p>
+        <p class="adm-wait" id="login-wait" hidden><svg class="icon icon-sm"><use href="#i-history"/></svg><span id="login-wait-text"></span></p>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" id="login-submit" type="submit"><svg class="icon icon-sm"><use href="#i-unlock"/></svg><span data-i18n="adm.login.submit">Entsperren</span></button>
+        </div>
+        <p class="field-hint" data-i18n="adm.forgot"></p>
+      </form>
+
+      <div class="adm-gate-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-internal="settings"><svg class="icon icon-sm"><use href="#i-back"/></svg><span data-i18n="adm.toSettings">Zu den Einstellungen</span></button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================ Entsperrt: Verwaltung -->
+  <div class="set-layout" id="panel" hidden>
+    <aside class="set-side">
+      <header class="set-brand">
+        <img src="cubiq://res/logo-64.png" width="40" height="40" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="adm.title">Admin-Bereich</h1>
+        </div>
+      </header>
+
+      <nav class="set-nav" id="nav" data-i18n-aria="adm.nav.label" aria-label="Abschnitte">
+        <a href="#vpn" data-nav="vpn"><svg class="icon"><use href="#i-server"/></svg><span data-i18n="adm.nav.vpn">VPN-Server</span></a>
+        <a href="#addons" data-nav="addons"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span></a>
+        <a href="#access" data-nav="access"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="adm.nav.access">Zugang</span></a>
+      </nav>
+    </aside>
+
+    <main class="set-main" id="main">
+      <!-- Kopf: zeigt, dass entsperrt ist, und sperrt mit einem Klick -->
+      <div class="card adm-head">
+        <span class="adm-head-icon"><svg class="icon icon-lg"><use href="#i-unlock"/></svg></span>
+        <div class="adm-head-text">
+          <span class="badge badge-live" role="status" data-i18n="adm.unlocked">Admin entsperrt</span>
+          <p class="adm-head-note" data-i18n="adm.head.note"></p>
+        </div>
+        <button class="btn" type="button" data-lock><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="adm.lock">Sperren</span></button>
+      </div>
+
+      <!-- ============================================================ VPN-Server -->
+      <section class="set-section" id="vpn" aria-labelledby="h-vpn">
+        <h2 class="set-title" id="h-vpn" tabindex="-1"><svg class="icon"><use href="#i-server"/></svg><span data-i18n="adm.nav.vpn">VPN-Server</span></h2>
+        <p class="set-lead" data-i18n="adm.vpn.lead"></p>
+
+        <h3 class="set-subtitle adm-subtitle-first" id="h-servers" data-i18n="adm.vpn.servers">Eingetragene Server</h3>
+        <div class="card set-card">
+          <ul class="server-list" id="vpn-servers" aria-labelledby="h-servers" tabindex="-1"></ul>
+          <p class="set-empty" id="vpn-empty" data-i18n="adm.vpn.empty" hidden></p>
+        </div>
+        <div class="adm-below">
+          <button class="btn btn-ghost btn-sm" type="button" data-internal="settings" data-section="vpn"><svg class="icon icon-sm"><use href="#i-vpn"/></svg><span data-i18n="adm.vpn.openSettings">VPN-Einstellungen öffnen</span></button>
+        </div>
+
+        <h3 class="set-subtitle" id="h-add" data-i18n="vpn.addServer">Server hinzufügen</h3>
+        <form class="card set-card set-form" id="vpn-form" novalidate aria-labelledby="h-add">
+          <div class="field">
+            <label for="vpn-name"><span data-i18n="adm.vpn.name">Name</span> <span class="muted" data-i18n="adm.optional">(optional)</span></label>
+            <input class="input" id="vpn-name" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="adm.vpn.namePlaceholder">
+          </div>
+          <div class="field">
+            <label for="vpn-url" data-i18n="adm.vpn.url">Adresse</label>
+            <input class="input mono" id="vpn-url" type="text" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="adm.vpn.urlPlaceholder" aria-describedby="d-vpn-url vpn-form-error">
+            <p class="field-hint" id="d-vpn-url" data-i18n="adm.vpn.urlHint"></p>
+          </div>
+          <div class="field">
+            <label for="vpn-token" data-i18n="adm.vpn.token">Zugangsschlüssel</label>
+            <div class="field-line">
+              <input class="input mono" id="vpn-token" type="password" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-vpn-token vpn-form-error">
+              <button class="btn-icon" type="button" data-reveal="vpn-token" data-reveal-kind="key" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+            <p class="field-hint" id="d-vpn-token" data-i18n="adm.vpn.tokenHint"></p>
+          </div>
+          <p class="row-note error" id="vpn-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="vpn-add" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg><span data-i18n="adm.vpn.add">Prüfen und hinzufügen</span></button>
+            <span class="muted" id="vpn-form-busy" role="status" hidden data-i18n="adm.vpn.adding"></span>
+          </div>
+        </form>
+
+        <h3 class="set-subtitle" data-i18n="adm.vpn.guide">So richtest du deinen Server ein</h3>
+        <div class="card set-card set-guide">
+          <ol class="guide-steps">
+            <li data-i18n="adm.vpn.guide1"></li>
+            <li>
+              <span data-i18n="adm.vpn.guide2"></span>
+              <div class="code-line">
+                <code class="mono" id="guide-cmd">sudo bash install.sh</code>
+                <button class="btn-icon" id="guide-copy" type="button" data-i18n-title="adm.copy" data-i18n-aria="adm.copy"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+              </div>
+            </li>
+            <li data-i18n="adm.vpn.guide3"></li>
+            <li data-i18n="adm.vpn.guide4"></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============================================================ Add-ons -->
+      <section class="set-section" id="addons" aria-labelledby="h-addons">
+        <h2 class="set-title" id="h-addons" tabindex="-1"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span></h2>
+        <p class="set-lead" data-i18n="adm.addons.lead"></p>
+
+        <div class="adm-callout" role="note">
+          <svg class="icon"><use href="#i-warn"/></svg>
+          <div>
+            <strong data-i18n="adm.addons.warnTitle">Nur installieren, was du kennst</strong>
+            <p data-i18n="adm.addons.warn"></p>
+          </div>
+        </div>
+
+        <div class="card set-card adm-install">
+          <div class="adm-install-buttons">
+            <button class="btn btn-primary" id="addon-folder" type="button" data-install="folder"><svg class="icon icon-sm"><use href="#i-folder"/></svg><span data-i18n="adm.addons.installFolder">Aus Ordner installieren</span></button>
+            <button class="btn" id="addon-file" type="button" data-install="file"><svg class="icon icon-sm"><use href="#i-file"/></svg><span data-i18n="adm.addons.installFile">Aus Datei installieren (.zip, .crx, .xpi)</span></button>
+            <span class="muted" id="addon-busy" role="status" hidden data-i18n="adm.addons.installing"></span>
+          </div>
+          <p class="field-hint" data-i18n="adm.addons.installHint"></p>
+          <p class="row-note error" id="addon-error" role="alert" hidden></p>
+        </div>
+
+        <h3 class="set-subtitle" id="h-addon-list" data-i18n="adm.addons.list">Installierte Add-ons</h3>
+        <ul class="addon-list" id="addon-list" aria-labelledby="h-addon-list" tabindex="-1"></ul>
+        <p class="card set-empty" id="addon-empty" data-i18n="adm.addons.empty" hidden></p>
+
+        <h3 class="set-subtitle" data-i18n="adm.addons.limitsTitle">Gut zu wissen</h3>
+        <div class="card set-card adm-info">
+          <p data-i18n="adm.addons.limits"></p>
+          <p><span data-i18n="adm.addons.dev"></span> <code class="mono adm-path">docs/ADDONS.md</code></p>
+        </div>
+      </section>
+
+      <!-- ============================================================ Zugang -->
+      <section class="set-section" id="access" aria-labelledby="h-access">
+        <h2 class="set-title" id="h-access" tabindex="-1"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="adm.nav.access">Zugang</span></h2>
+
+        <div class="card set-card">
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title" data-i18n="adm.access.lockTitle">Jetzt sperren</div>
+              <p class="row-desc" id="d-lock" data-i18n="adm.access.lockDesc"></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" type="button" data-lock aria-describedby="d-lock"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="adm.lock">Sperren</span></button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" data-i18n="adm.access.autoTitle">Automatische Sperre</div>
+              <p class="row-desc" data-i18n="adm.access.autoDesc"></p>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="set-subtitle" id="h-change" data-i18n="adm.access.change">Admin-Passwort ändern</h3>
+        <form class="card set-card set-form" id="access-form" novalidate aria-labelledby="h-change">
+          <div class="field">
+            <label for="access-current" data-i18n="adm.access.current">Aktuelles Passwort</label>
+            <div class="field-line">
+              <input class="input" id="access-current" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="access-error">
+              <button class="btn-icon" type="button" data-reveal="access-current access-new access-repeat" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="access-new" data-i18n="adm.access.new">Neues Passwort</label>
+            <input class="input" id="access-new" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-access-new access-error">
+            <p class="field-hint" id="d-access-new" data-i18n="adm.setup.passHint"></p>
+          </div>
+          <div class="field">
+            <label for="access-repeat" data-i18n="adm.access.repeat">Neues Passwort wiederholen</label>
+            <input class="input" id="access-repeat" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="access-error">
+          </div>
+          <p class="row-note error" id="access-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="access-submit" type="submit"><svg class="icon icon-sm"><use href="#i-check"/></svg><span data-i18n="adm.access.submit">Passwort ändern</span></button>
+          </div>
+          <p class="field-hint" data-i18n="adm.forgot"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Rückfrage vor Dingen, die sich nicht zurücknehmen lassen -->
+  <dialog class="set-dialog" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 class="set-dialog-title" id="confirm-title"></h2>
+    <p class="set-dialog-text" id="confirm-text"></p>
+    <div class="set-dialog-actions">
+      <button class="btn" id="confirm-cancel" type="button" data-i18n="adm.cancel">Abbrechen</button>
+      <button class="btn btn-danger" id="confirm-ok" type="button"></button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

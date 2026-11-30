@@ -1,0 +1,402 @@
+/*
+ * Cubiq Browser – Admin-Bereich (cubiq://admin/).
+ * Aufbau, Zeilen, Formulare und Rückfrage kommen aus settings.css, Farben und Knöpfe aus cubiq.css.
+ * Hier steht nur, was es allein im Admin-Bereich gibt: Tür (einrichten/anmelden), Kopf, Hinweise, Add-on-Karten.
+ */
+
+.adm-load-error {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  margin: 48px auto 0;
+}
+
+/* ---------------------------------------------------------------- Tür: einrichten oder anmelden */
+
+.adm-gate {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  padding: clamp(24px, 9vh, 96px) 20px 96px;
+}
+.adm-gate-card {
+  width: min(460px, 100%);
+  padding: 28px;
+  background:
+    linear-gradient(140deg, color-mix(in srgb, var(--color-primary-600) 12%, transparent), transparent 55%),
+    var(--color-base-900);
+  box-shadow: 0 24px 60px -28px var(--color-base-950);
+}
+.adm-gate-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.adm-gate-head img {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+.adm-gate-head .heading {
+  font-size: 1.375rem;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.adm-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.adm-gate-form .field {
+  max-width: none;
+}
+.adm-gate-form .btn-lg {
+  flex: 1 1 auto;
+}
+.adm-gate-form .row-note {
+  margin-top: 0;
+  max-width: none;
+}
+.adm-gate-lead {
+  color: var(--color-base-300);
+}
+.adm-gate-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-base-800);
+}
+
+/* Hinweis über der Anmeldung, z. B. nach der automatischen Sperre */
+.adm-notice {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+  font-size: 0.8125rem;
+}
+.adm-notice.is-ok {
+  background: var(--color-live-900);
+  color: var(--color-live-300);
+}
+
+/* Wartezeit nach zu vielen Fehlversuchen */
+.adm-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-base-850);
+  color: var(--color-caution-300);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- Hinweise in Bernstein */
+
+.adm-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 76ch;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-caution-400) 30%, var(--color-base-800));
+  background: color-mix(in srgb, var(--color-caution-900) 70%, var(--color-base-900));
+  color: var(--color-base-100);
+}
+.adm-callout > .icon {
+  margin-top: 1px;
+  color: var(--color-caution-400);
+}
+.adm-callout strong {
+  display: block;
+  font-weight: 650;
+  color: var(--color-caution-300);
+}
+.adm-callout p {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.adm-callout-slim {
+  margin-bottom: 0;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* ---------------------------------------------------------------- Kopf: „Admin entsperrt“ */
+
+.adm-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 32px;
+  padding: 14px 16px;
+  border-color: color-mix(in srgb, var(--color-live-400) 30%, var(--color-base-800));
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--color-live-400) 10%, transparent), transparent 60%),
+    var(--color-base-900);
+}
+.adm-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--color-live-900);
+  color: var(--color-live-300);
+}
+.adm-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.adm-head-note {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--color-base-400);
+}
+
+.adm-subtitle-first {
+  margin-top: 8px;
+}
+.adm-below {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* ---------------------------------------------------------------- Add-ons */
+
+.adm-install {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+.adm-install-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.adm-install .row-note {
+  margin-top: 0;
+}
+
+.addon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  outline: none;
+}
+.addon {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-base-800);
+  background: var(--color-base-900);
+  transition: border-color 0.2s;
+}
+.addon.is-on {
+  border-color: color-mix(in srgb, var(--color-live-400) 22%, var(--color-base-800));
+}
+.addon.has-error {
+  border-color: color-mix(in srgb, var(--color-danger-400) 35%, var(--color-base-800));
+}
+.addon-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.addon-tile {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-size: 1.125rem;
+}
+.addon.is-off .addon-tile {
+  opacity: 0.55;
+}
+.addon-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.addon-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-weight: 600;
+  color: var(--color-base-50);
+  overflow-wrap: anywhere;
+}
+.addon-name > span:first-child {
+  min-width: 0;
+}
+.addon-desc {
+  margin-top: 2px;
+  max-width: 68ch;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-base-300);
+  overflow-wrap: anywhere;
+}
+.addon-desc.is-none {
+  color: var(--color-base-500);
+}
+.addon-top .switch {
+  margin-top: 2px;
+}
+.addon > .row-note {
+  margin-top: 0;
+  max-width: none;
+}
+
+.addon-perms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.addon-perms-label {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-base-400);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-base-700);
+  background: var(--color-base-850);
+  color: var(--color-base-200);
+  font-family: var(--font-mono);
+  font-size: 0.71875rem;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.chip-warn {
+  border-color: color-mix(in srgb, var(--color-caution-400) 40%, var(--color-base-700));
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+  font-family: var(--font-sans);
+  font-weight: 550;
+}
+.chip-more {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-base-400);
+  font-family: var(--font-sans);
+}
+
+.addon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-base-800);
+}
+.addon-actions .addon-remove {
+  margin-left: auto;
+}
+
+.adm-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  color: var(--color-base-300);
+}
+.adm-info p {
+  max-width: 72ch;
+}
+.adm-path {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-base-950);
+  border: 1px solid var(--color-base-700);
+  color: var(--color-live-300);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Schmale Fenster */
+
+@media (max-width: 860px) {
+  .adm-head {
+    margin-bottom: 26px;
+  }
+}
+
+@media (max-width: 560px) {
+  .adm-gate {
+    padding: 18px 14px 72px;
+  }
+  .adm-gate-card {
+    padding: 20px 16px;
+  }
+  .adm-head {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+  .adm-head-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .adm-head-text {
+    flex: 1 1 160px;
+  }
+  .adm-head .btn {
+    flex: 1 1 100%;
+  }
+  .adm-below {
+    justify-content: flex-start;
+  }
+  .adm-install {
+    padding: 14px;
+  }
+  .adm-install-buttons .btn {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 36px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    white-space: normal;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .addon {
+    padding: 14px;
+  }
+  .addon-tile {
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
+  }
+  .addon-actions .addon-remove {
+    margin-left: 0;
+  }
+}

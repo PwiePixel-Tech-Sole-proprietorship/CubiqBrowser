@@ -29,8 +29,10 @@
         <a href="#search" data-nav="search"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="set.nav.search">Suche</span></a>
         <a href="#shield" data-nav="shield"><svg class="icon"><use href="#i-shield"/></svg><span data-i18n="set.nav.shield">Cubiq Shield</span></a>
         <a href="#vpn" data-nav="vpn"><svg class="icon"><use href="#i-vpn"/></svg><span data-i18n="set.nav.vpn">Cubiq VPN</span></a>
+        <a href="#passwords" data-nav="passwords"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="set.nav.passwords">Passwörter</span></a>
         <a href="#downloads" data-nav="downloads"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="set.nav.downloads">Downloads</span></a>
         <a href="#data" data-nav="data"><svg class="icon"><use href="#i-trash"/></svg><span data-i18n="set.nav.data">Browserdaten</span></a>
+        <a href="#admin" data-nav="admin"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.admin">Add-ons und Verwaltung</span></a>
         <a href="#about" data-nav="about"><svg class="icon"><use href="#i-info"/></svg><span data-i18n="set.nav.about">Über</span></a>
       </nav>
     </aside>
@@ -281,52 +283,66 @@
           </div>
         </div>
 
-        <h3 class="set-subtitle" id="h-servers" data-i18n="set.vpn.servers">Deine Server</h3>
+        <h3 class="set-subtitle" id="h-servers" data-i18n="set.vpn.servers">Server</h3>
         <div class="card set-card">
           <ul class="server-list" id="vpn-servers" aria-labelledby="h-servers" tabindex="-1"></ul>
-          <p class="set-empty" id="vpn-empty" data-i18n="vpn.noServer" hidden></p>
+          <p class="set-empty" id="vpn-empty" data-i18n="set.vpn.noServer" hidden></p>
+          <div class="row row-wrap row-admin">
+            <div class="row-text">
+              <div class="row-title" data-i18n="set.vpn.adminTitle">VPN-Server verwaltet der Admin</div>
+              <p class="row-desc" id="d-vpn-admin" data-i18n="set.vpn.adminDesc"></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" type="button" data-internal="admin" data-section="vpn" aria-describedby="d-vpn-admin"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="set.admin.open">Admin-Bereich öffnen</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Passwörter -->
+      <section class="set-section" id="passwords" aria-labelledby="h-passwords">
+        <h2 class="set-title" id="h-passwords" tabindex="-1"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="set.nav.passwords">Passwörter</span></h2>
+        <p class="set-lead" data-i18n="set.pw.lead"></p>
+
+        <!-- Ohne sicheren Speicher des Systems gibt es hier nichts einzustellen -->
+        <div class="set-callout" id="pw-unavailable" role="note" hidden>
+          <svg class="icon"><use href="#i-warn"/></svg>
+          <div>
+            <strong id="pw-unavailable-title"></strong>
+            <p id="pw-unavailable-text"></p>
+          </div>
         </div>
 
-        <h3 class="set-subtitle" id="h-add" data-i18n="vpn.addServer">Server hinzufügen</h3>
-        <form class="card set-card set-form" id="vpn-form" novalidate aria-labelledby="h-add">
-          <div class="field">
-            <label for="vpn-name"><span data-i18n="set.vpn.name">Name</span> <span class="muted" data-i18n="set.optional">(optional)</span></label>
-            <input class="input" id="vpn-name" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="set.vpn.namePlaceholder">
-          </div>
-          <div class="field">
-            <label for="vpn-url" data-i18n="set.vpn.url">Adresse</label>
-            <input class="input mono" id="vpn-url" type="text" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="set.vpn.urlPlaceholder" aria-describedby="d-vpn-url">
-            <p class="field-hint" id="d-vpn-url" data-i18n="set.vpn.urlHint"></p>
-          </div>
-          <div class="field">
-            <label for="vpn-token" data-i18n="set.vpn.token">Zugangsschlüssel</label>
-            <div class="field-line">
-              <input class="input mono" id="vpn-token" type="password" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-vpn-token">
-              <button class="btn-icon" id="vpn-token-show" type="button" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+        <div class="card set-card" id="pw-card">
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-pw-save" data-i18n="set.pw.save">Speichern von Passwörtern anbieten</div>
+              <p class="row-desc" id="d-pw-save" data-i18n="set.pw.saveDesc"></p>
             </div>
-            <p class="field-hint" id="d-vpn-token" data-i18n="set.vpn.tokenHint"></p>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="passwordSave" aria-labelledby="l-pw-save" aria-describedby="d-pw-save"><span></span></label>
+            </div>
           </div>
-          <p class="row-note error" id="vpn-form-error" role="alert" hidden></p>
-          <div class="form-actions">
-            <button class="btn btn-primary" id="vpn-add" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg><span data-i18n="set.vpn.add">Prüfen und hinzufügen</span></button>
-            <span class="muted" id="vpn-form-busy" role="status" hidden data-i18n="set.vpn.adding"></span>
-          </div>
-        </form>
 
-        <h3 class="set-subtitle" data-i18n="set.vpn.guide">So richtest du deinen Server ein</h3>
-        <div class="card set-card set-guide">
-          <ol class="guide-steps">
-            <li data-i18n="set.vpn.guide1"></li>
-            <li>
-              <span data-i18n="set.vpn.guide2"></span>
-              <div class="code-line">
-                <code class="mono" id="guide-cmd">sudo bash install.sh</code>
-                <button class="btn-icon" id="guide-copy" type="button" data-i18n-title="set.copy" data-i18n-aria="set.copy"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
-              </div>
-            </li>
-            <li data-i18n="set.vpn.guide3"></li>
-            <li data-i18n="set.vpn.guide4"></li>
-          </ol>
+          <div class="row">
+            <div class="row-text">
+              <div class="row-title" id="l-pw-autofill" data-i18n="set.pw.autofill">Anmeldedaten automatisch ausfüllen</div>
+              <p class="row-desc" id="d-pw-autofill" data-i18n="set.pw.autofillDesc"></p>
+            </div>
+            <div class="row-control">
+              <label class="switch"><input type="checkbox" data-setting="passwordAutofill" aria-labelledby="l-pw-autofill" aria-describedby="d-pw-autofill"><span></span></label>
+            </div>
+          </div>
+
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title" data-i18n="set.pw.saved">Gespeicherte Passwörter</div>
+              <p class="row-desc" id="pw-count" role="status"></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" type="button" data-internal="passwords" aria-describedby="pw-count"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="set.pw.manage">Passwörter verwalten</span></button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -394,6 +410,23 @@
           <div class="form-actions">
             <button class="btn btn-danger" id="clear-now" type="button"><svg class="icon icon-sm"><use href="#i-trash"/></svg><span data-i18n="set.data.clear">Jetzt löschen</span></button>
             <span class="row-note ok" id="clear-result" role="status" hidden></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Add-ons und Verwaltung -->
+      <section class="set-section" id="admin" aria-labelledby="h-admin">
+        <h2 class="set-title" id="h-admin" tabindex="-1"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.admin">Add-ons und Verwaltung</span></h2>
+        <div class="card set-card">
+          <div class="row row-wrap">
+            <div class="row-text">
+              <div class="row-title" data-i18n="set.admin.title">Admin-Bereich</div>
+              <p class="row-desc" id="d-admin" data-i18n="set.admin.desc"></p>
+              <p class="row-note" id="admin-addons" role="status" hidden></p>
+            </div>
+            <div class="row-control">
+              <button class="btn" type="button" data-internal="admin" aria-describedby="d-admin"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="set.admin.open">Admin-Bereich öffnen</span></button>
+            </div>
           </div>
         </div>
       </section>
