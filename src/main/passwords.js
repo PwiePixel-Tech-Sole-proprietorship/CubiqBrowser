@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { app, safeStorage, clipboard } = require('electron');
 const store = require('./store');
+const totp = require('./totp');
 
 const events = new EventEmitter();
 let vault = { entries: [], never: [] };
@@ -107,7 +108,16 @@ function publicEntry(e) {
   } catch {
     /* so lassen */
   }
-  return { id: e.id, origin: e.origin, host, username: e.username || '', updated: e.updated || 0, used: e.used || 0 };
+  return {
+    id: e.id,
+    origin: e.origin,
+    host,
+    username: e.username || '',
+    updated: e.updated || 0,
+    used: e.used || 0,
+    hasPassword: Boolean(e.secret),
+    hasTotp: Boolean(e.totp),
+  };
 }
 
 function list() {
@@ -129,7 +139,7 @@ function loginsFor(origin) {
     .filter((e) => e.origin === origin)
     .sort((a, b) => (b.used || b.updated || 0) - (a.used || a.updated || 0))
     .slice(0, 8)
-    .map((e) => ({ id: e.id, username: e.username || '', password: decrypt(e.secret) }))
+    .map((e) => ({ id: e.id, username: e.username || '', password: e.secret ? decrypt(e.secret) : '' }))
     .filter((e) => e.password);
 }
 
@@ -191,7 +201,72 @@ function remove(id) {
 
 function reveal(id) {
   const entry = vault.entries.find((e) => e.id === id);
-  return entry ? decrypt(entry.secret) : '';
+  return entry && entry.secret ? decrypt(entry.secret) : '';
+}
+
+// ------------------------------------------------------------- 2-Faktor-Codes
+
+function totpParams(entry) {
+  if (!entry || !entry.totp) return null;
+  try {
+    return JSON.parse(decrypt(entry.totp));
+  } catch {
+    return null;
+  }
+}
+
+// Einrichtung speichern: am passenden Eintrag der Seite – oder als eigener Eintrag, wenn es noch keinen gibt.
+function totpSave(origin, params) {
+  const o = originOf(origin);
+  if (!o) throw new Error('bad-url');
+  const mine = vault.entries.filter((e) => e.origin === o);
+  const account = String(params.account || '').toLowerCase();
+  let entry =
+    mine.find((e) => e.username && account && (account.includes(e.username.toLowerCase()) || e.username.toLowerCase().includes(account))) ||
+    (mine.length === 1 ? mine[0] : null) ||
+    mine.find((e) => !e.totp) ||
+    null;
+  const now = Date.now();
+  if (!entry) {
+    entry = { id: crypto.randomBytes(8).toString('hex'), origin: o, username: String(params.account || params.issuer || '').slice(0, 300), secret: '', created: now, updated: now, used: now };
+    vault.entries.push(entry);
+  }
+  entry.totp = encrypt(JSON.stringify(params));
+  entry.updated = now;
+  persist();
+  return publicEntry(entry);
+}
+
+function totpSet(id, text) {
+  const entry = vault.entries.find((e) => e.id === id);
+  if (!entry) throw new Error('not-found');
+  entry.totp = encrypt(JSON.stringify(totp.parse(text)));
+  entry.updated = Date.now();
+  persist();
+  return publicEntry(entry);
+}
+
+function totpRemove(id) {
+  const entry = vault.entries.find((e) => e.id === id);
+  if (!entry) return;
+  delete entry.totp;
+  // Ein Eintrag, der nur aus dem 2-Faktor bestand, verschwindet ganz.
+  if (!entry.secret) vault.entries = vault.entries.filter((e) => e !== entry);
+  persist();
+}
+
+function totpCode(id) {
+  const params = totpParams(vault.entries.find((e) => e.id === id));
+  return params ? totp.code(params) : null;
+}
+
+// Für das Ausfüllen auf der Seite: der Code des (zuletzt benutzten) Eintrags dieser Seite.
+function totpFor(origin) {
+  const entry = vault.entries
+    .filter((e) => e.origin === origin && e.totp)
+    .sort((a, b) => (b.used || b.updated || 0) - (a.used || a.updated || 0))[0];
+  const params = totpParams(entry);
+  return params ? totp.code(params).code : '';
 }
 
 let clipboardTimer = null;
@@ -243,5 +318,5 @@ function generate(length = 20) {
 
 module.exports = {
   events, init, available, protection, originOf, list, count, loginsFor, save, compare, touch, update, remove, reveal, copy,
-  neverList, neverAdd, neverRemove, isNever, generate,
+  neverList, neverAdd, neverRemove, isNever, generate, totpSave, totpSet, totpRemove, totpCode, totpFor,
 };

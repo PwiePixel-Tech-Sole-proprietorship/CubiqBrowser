@@ -23,6 +23,13 @@
       'pwm.resultsOne': '1 Treffer für „{q}“',
       'pwm.resultsMany': '{count} Treffer für „{q}“',
       'pwm.noUser': 'Kein Benutzername',
+      'pwm.totpCopy': '2-Faktor-Code kopieren',
+      'pwm.totpCopied': '2-Faktor-Code kopiert',
+      'pwm.totpFailed': 'Das hat nicht geklappt.',
+      'pwm.totpRemove': '2-Faktor entfernen',
+      'pwm.totpRemoveAsk': '2-Faktor für diesen Eintrag entfernen? Ohne ihn kommst du bei dieser Seite nur noch mit einem anderen Gerät oder Wiederherstellungscode hinein.',
+      'pwm.totpRemoved': '2-Faktor entfernt',
+      'pwm.noteTotp': '2-Faktor-Codes richtest du über Menü → „2-Faktor hinzufügen“ ein, während die Seite den QR-Code anzeigt. Cubiq erkennt den Code auf der Seite und erzeugt ab dann die Zahlencodes.',
       'pwm.hidden': 'Passwort verdeckt',
       'pwm.usedOn': 'Benutzt am {date}',
       'pwm.usedTip': 'Zuletzt benutzt: {date}',
@@ -117,6 +124,13 @@
       'pwm.resultsOne': '1 result for “{q}”',
       'pwm.resultsMany': '{count} results for “{q}”',
       'pwm.noUser': 'No username',
+      'pwm.totpCopy': 'Copy two-factor code',
+      'pwm.totpCopied': 'Two-factor code copied',
+      'pwm.totpFailed': 'That did not work.',
+      'pwm.totpRemove': 'Remove two-factor',
+      'pwm.totpRemoveAsk': 'Remove two-factor for this entry? Without it you can only sign in to this site with another device or a recovery code.',
+      'pwm.totpRemoved': 'Two-factor removed',
+      'pwm.noteTotp': 'Set up two-factor codes via Menu → “Add two-factor” while the site shows the QR code. Cubiq reads the code on the page and generates the numeric codes from then on.',
       'pwm.hidden': 'Password hidden',
       'pwm.usedOn': 'Used on {date}',
       'pwm.usedTip': 'Last used: {date}',
@@ -380,6 +394,8 @@
         username: String(raw.username || ''),
         updated: Number(raw.updated) || 0,
         used: Number(raw.used) || 0,
+        hasPassword: raw.hasPassword !== false,
+        hasTotp: Boolean(raw.hasTotp),
       });
     }
     // Zuletzt benutzt zuerst; nie Benutztes nach dem Datum der letzten Änderung.
@@ -474,6 +490,53 @@
     toggle.setAttribute('aria-label', t(entry ? 'pwm.hideNamed' : 'pwm.showNamed', { site }));
   }
 
+  // ---------------------------------------------------------------- 2-Faktor-Codes
+
+  const totpCache = new Map(); // id -> { code, until }
+
+  async function tickTotp() {
+    for (const chip of document.querySelectorAll('.pw-row .pw-totp')) {
+      const li = chip.closest('.pw-row');
+      const id = li && li.dataset.id;
+      if (!id) continue;
+      let now = totpCache.get(id);
+      if (!now || Date.now() >= now.until) {
+        try {
+          const res = await call('passwords.totp.code', id);
+          if (!res || !res.code) continue;
+          now = { code: String(res.code), until: Date.now() + Number(res.remaining || 1) * 1000 };
+          totpCache.set(id, now);
+        } catch {
+          continue;
+        }
+      }
+      const code = $('.pw-totp-code', chip);
+      const left = $('.pw-totp-left', chip);
+      if (code) code.textContent = now.code.replace(/(\d{3})(?=\d)/g, '$1 ');
+      if (left) left.textContent = `${Math.max(0, Math.ceil((now.until - Date.now()) / 1000))} s`;
+    }
+  }
+
+  async function copyTotp(id) {
+    try {
+      const ok = await call('passwords.totp.copy', id);
+      toast(ok ? t('pwm.totpCopied') : t('pwm.totpFailed'), !ok);
+    } catch {
+      toast(t('pwm.totpFailed'), true);
+    }
+  }
+
+  async function removeTotp(id) {
+    if (!window.confirm(t('pwm.totpRemoveAsk'))) return;
+    try {
+      await call('passwords.totp.remove', id);
+      totpCache.delete(id);
+      toast(t('pwm.totpRemoved'));
+    } catch {
+      toast(t('pwm.totpFailed'), true);
+    }
+  }
+
   // ---------------------------------------------------------------- Anzeige
 
   function buildRow(item) {
@@ -487,6 +550,23 @@
     if (!item.username) user.classList.add('is-none');
     main.append(user);
     main.title = item.username ? `${item.origin}\n${item.username}` : item.origin;
+    // 2-Faktor-Code: Klick kopiert ihn; das Kreuz entfernt die Einrichtung.
+    if (item.hasTotp) {
+      const chip = el('button', 'pw-totp');
+      chip.type = 'button';
+      chip.dataset.act = 'totp-copy';
+      chip.title = t('pwm.totpCopy');
+      chip.append(icon('shieldCheck', 'icon-sm'), el('span', 'pw-totp-code', '••• •••'), el('span', 'pw-totp-left', ''));
+      const drop = el('button', 'pw-totp-remove');
+      drop.type = 'button';
+      drop.dataset.act = 'totp-remove';
+      drop.title = t('pwm.totpRemove');
+      drop.setAttribute('aria-label', t('pwm.totpRemove'));
+      drop.append(icon('close', 'icon-sm'));
+      const wrap = el('span', 'pw-totp-wrap');
+      wrap.append(chip, drop);
+      main.append(wrap);
+    }
 
     const date = el('span', 'lp-date');
     if (item.used) date.textContent = t('pwm.usedOn', { date: fmtDate(item.used) });
@@ -504,6 +584,14 @@
 
     li.append(letterTile(site, item.username), main, el('span', 'pw-secret'), date, actions);
     paintSecret(item.id, li);
+    // Eintrag nur mit 2-Faktor (ohne Passwort): nichts zum Anzeigen oder Kopieren.
+    if (!item.hasPassword) {
+      $('.pw-secret', li).textContent = '–';
+      for (const act of ['reveal', 'copy', 'edit']) {
+        const node = $(`[data-act="${act}"]`, li);
+        if (node) node.hidden = true;
+      }
+    }
     return li;
   }
 
@@ -969,7 +1057,11 @@
       else if (act.dataset.act === 'edit') openDialog(id);
       else if (act.dataset.act === 'open') open(id);
       else if (act.dataset.act === 'remove') askRemove(id);
+      else if (act.dataset.act === 'totp-copy') copyTotp(id);
+      else if (act.dataset.act === 'totp-remove') removeTotp(id);
     });
+    setInterval(tickTotp, 1000);
+    tickTotp();
     list.addEventListener('keydown', (e) => {
       const li = e.target.closest('.pw-row');
       if (!li) return;

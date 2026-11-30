@@ -196,7 +196,7 @@ Nach dem Löschen werden Browser mit diesem Schlüssel innerhalb einer halben Mi
 
 ### Im Browser eintragen
 
-VPN-Server trägt nur der **Admin** ein: Menü → **Admin-Bereich** → **VPN-Server** → Adresse (z. B.
+VPN-Server trägt nur der **Admin** ein: Admin-Bereich (`cubiq://admin`) → **VPN-Server** → Adresse (z. B.
 `vpn.example.com` – `wss://` wird ergänzt) und Zugangsschlüssel. Der Browser prüft beides und speichert den Server
 erst, wenn die Verbindung klappt. Alle anderen wählen unter Einstellungen → **Cubiq VPN** nur aus den eingetragenen
 Servern aus, schalten das VPN über die Schaltfläche neben der Adressleiste ein und aus und können mit „Meine IP
@@ -204,26 +204,32 @@ prüfen“ sehen, welche Adresse Webseiten gerade sehen.
 
 ## Admin-Bereich
 
-Unter Menü → **Admin-Bereich** (`cubiq://admin`) liegt die Verwaltung des Browsers. Beim ersten Öffnen legt man ein
+Die Verwaltung des Browsers liegt unter der Adresse `cubiq://admin`. **Im Browser führt nichts dorthin** – kein
+Menüpunkt, kein Knopf, kein Hinweis; man tippt die Adresse selbst in die Adressleiste. Beim ersten Öffnen legt man ein
 Admin-Passwort fest (mindestens 8 Zeichen); gespeichert wird davon nur ein Hash. Entsperrt bleibt der Bereich, bis man
-ihn sperrt, den Browser beendet oder 15 Minuten nichts darin tut. Nach fünf falschen Versuchen gibt es eine
-wachsende Wartezeit.
+ihn sperrt, den Browser beendet oder 15 Minuten nichts darin tut. Nach fünf falschen Versuchen gibt es eine wachsende
+Wartezeit.
 
 Nur der Admin kann
 
 - **VPN-Server** eintragen und entfernen,
-- **Add-ons** installieren, ein- und ausschalten und entfernen.
+- hochgeladene **Add-ons** freigeben oder ablehnen, Add-ons direkt installieren und entfernen.
 
 Das Passwort lässt sich nicht wiederherstellen. Der Schutz gilt innerhalb des Browsers: Wer die Dateien im
-Benutzerordner der App von Hand ändern kann, kommt daran vorbei.
+Benutzerordner der App von Hand ändern kann, kommt daran vorbei. Die Adresse selbst ist kein Geheimnis (sie steht in
+diesem Quelltext) – geschützt ist der Bereich durch das Passwort.
 
 ## Add-ons
 
 Der Cubiq Browser lädt Add-ons im **WebExtension-Format** – demselben Format wie bei Chrome und Firefox (ein Ordner mit
-`manifest.json`). Installiert wird im Admin-Bereich aus einem Ordner oder einer Datei (`.zip`, `.crx`, `.xpi`).
+`manifest.json`). **Jeder kann ein Add-on hochladen** (Menü → Add-ons, `cubiq://addons`), aus einem Ordner oder einer
+Datei (`.zip`, `.crx`, `.xpi`). Es wird sofort **automatisch geprüft** – Manifest, Größe, Berechtigungen, Hinweise auf
+nachgeladenen oder verschleierten Code, Zugriff auf Passwortfelder – und läuft erst, wenn der Admin es **freigegeben**
+hat. Add-ons mit Berechtigungen, die über den Browser hinausreichen, werden gar nicht erst angenommen.
+
 Unterstützt werden vor allem Inhaltsskripte, Hintergrundskript, Popup und Optionsseite sowie `chrome.storage` und
 `chrome.runtime`; nicht jede Schnittstelle steht zur Verfügung, und einen Add-on-Store oder automatische
-Aktualisierungen gibt es nicht. In privaten Fenstern laufen keine Add-ons. Installierte Add-ons mit Popup erreicht man
+Aktualisierungen gibt es nicht. In privaten Fenstern laufen keine Add-ons. Freigegebene Add-ons mit Popup erreicht man
 über das Puzzle-Symbol neben der Adressleiste.
 
 Wie man ein eigenes Add-on schreibt, steht in [`docs/ADDONS.md`](docs/ADDONS.md); ein Beispiel liegt unter
@@ -243,6 +249,16 @@ Passwörter erzeugen.
 - Es gibt keine Synchronisierung und kein Hauptpasswort: Wer am angemeldeten Benutzerkonto des Rechners sitzt, kann
   die Passwörter im Browser ansehen.
 - In privaten Fenstern wird ausgefüllt, aber nichts Neues gespeichert.
+
+### 2-Faktor-Codes
+
+Zeigt eine Seite beim Einrichten der Zwei-Faktor-Anmeldung einen QR-Code, genügt Menü → **2-Faktor hinzufügen**: Der
+Browser sucht den QR-Code auf der sichtbaren Seite, legt das Geheimnis verschlüsselt im selben Tresor ab und erzeugt
+ab dann die Zahlencodes (TOTP, wie bei Authenticator-Apps). Den aktuellen Code zeigt die Passwort-Seite mit
+Restlaufzeit; Felder, die ausdrücklich einen Einmal-Code erwarten, füllt der Browser selbst aus. Gescannt wird nur,
+was im Tab gerade zu sehen ist – es geht kein Bild und kein Geheimnis ins Netz. Wer den zweiten Faktor im selben
+Browser aufbewahrt wie das Passwort, hat allerdings beides an einem Ort; das ist bequemer, aber weniger getrennt als
+eine App auf dem Handy.
 
 ## Entwickeln
 

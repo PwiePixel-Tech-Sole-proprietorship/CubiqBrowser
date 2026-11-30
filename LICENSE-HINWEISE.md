@@ -14,6 +14,7 @@ Lizenzen bleiben unberührt; die Rechte daran liegen bei den jeweiligen Urhebern
 | [Electron](https://www.electronjs.org) 45 | Grundgerüst des Browsers | MIT – © Electron contributors, © 2013–2020 GitHub Inc. | `LICENSE.electron.txt` im Programmordner |
 | [Chromium](https://www.chromium.org) samt der darin enthaltenen Bibliotheken (u. a. V8, Node.js, FFmpeg) | Darstellung der Webseiten, Netzwerk, JavaScript | BSD-3-Clause (Chromium) und die Lizenzen der einzelnen Bibliotheken, darunter MIT, Apache-2.0 und LGPL | `LICENSES.chromium.html` im Programmordner |
 | [ws](https://github.com/websockets/ws) 8.18.3 | WebSocket-Tunnel von Cubiq VPN (im Browser und im Server) | MIT – siehe unten | `node_modules/ws/LICENSE`, Text unten |
+| [jsQR](https://github.com/cozmo/jsQR) 1.4.0 | Liest den QR-Code beim Einrichten von 2-Faktor-Codes | Apache-2.0 – © cozmo | `node_modules/jsqr/LICENSE` (im Programm enthalten) |
 | [Inter](https://rsms.me/inter/) | Schrift der Oberfläche und der internen Seiten (`src/pages/res/inter.woff2`) | SIL Open Font License 1.1 – © 2016 The Inter Project Authors | [`src/pages/res/OFL-Inter.txt`](src/pages/res/OFL-Inter.txt) |
 
 Die beiden Dateien `LICENSE.electron.txt` und `LICENSES.chromium.html` legt electron-builder beim Bauen in den

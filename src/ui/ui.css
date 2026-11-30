@@ -931,7 +931,8 @@ body.maximized .window-controls .restore {
 }
 
 /* Passwort speichern? */
-#pwbar {
+#pwbar,
+#infobar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -941,7 +942,8 @@ body.maximized .window-controls .restore {
   border-bottom: 1px solid var(--color-base-800);
   color: var(--color-base-50);
 }
-#pwbar > .icon {
+#pwbar > .icon,
+#infobar > .icon {
   color: var(--color-primary-300);
 }
 #pw-user {
@@ -971,4 +973,20 @@ body.maximized .window-controls .restore {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#info-code {
+  letter-spacing: 0.12em;
+  color: var(--color-primary-200);
+}
+#infobar.is-error {
+  background: color-mix(in srgb, var(--color-caution-400) 12%, var(--color-base-850));
+}
+#infobar.is-error > .icon {
+  color: var(--color-caution-300);
+}
+
+/* Privates Fenster: Menü-Würfel in Lila */
+body.private .menu-button {
+  color: var(--color-private-300);
 }

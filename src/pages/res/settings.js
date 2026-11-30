@@ -20,7 +20,7 @@
       'set.nav.passwords': 'Passwörter',
       'set.nav.downloads': 'Downloads',
       'set.nav.data': 'Browserdaten',
-      'set.nav.admin': 'Add-ons und Verwaltung',
+      'set.nav.addons': 'Add-ons',
       'set.nav.about': 'Über',
 
       'set.saved': 'Gespeichert',
@@ -110,12 +110,8 @@
 
       'set.vpn.lead':
         'Cubiq VPN verbindet den Browser mit einem eigenen Server. Webseiten sehen dann die IP-Adresse des Servers statt deiner eigenen, und alles, was du im Browser machst, läuft verschlüsselt durch diesen Tunnel. Andere Programme auf deinem PC gehen nicht durch das VPN – es schützt nur den Cubiq Browser.',
-      'set.vpn.noServerShort': 'Noch kein Server eingetragen – das macht der Admin im Admin-Bereich.',
-      'set.vpn.noServer':
-        'Noch kein Server eingetragen. Der Admin muss erst im Admin-Bereich einen Cubiq-VPN-Server eintragen – danach kannst du das VPN hier einschalten.',
-      'set.vpn.adminTitle': 'VPN-Server verwaltet der Admin',
-      'set.vpn.adminDesc':
-        'Server hinzufügen oder entfernen geht nur im Admin-Bereich – dafür brauchst du das Admin-Passwort. Auswählen, testen und einschalten kannst du hier.',
+      'set.vpn.noServerShort': 'Für diesen Browser ist noch kein VPN-Server eingerichtet.',
+      'set.vpn.noServer': 'Für diesen Browser ist noch kein VPN-Server eingerichtet. Sobald einer eingerichtet ist, kannst du das VPN hier einschalten.',
       'set.vpn.lineOff': 'Webseiten sehen deine eigene IP-Adresse. Ausgewählter Server: {server}',
       'set.vpn.lineConnecting': 'Verbindung zu {server} wird aufgebaut …',
       'set.vpn.retrying': 'Der Browser versucht es von selbst weiter.',
@@ -158,9 +154,9 @@
       'set.pw.autofillDesc': 'Trägt gespeicherte Anmeldedaten auf der passenden Seite von selbst in das Anmeldeformular ein.',
       'set.pw.saved': 'Gespeicherte Passwörter',
       'set.pw.countNone': 'Noch keine Passwörter gespeichert.',
-      'set.pw.countOne': '1 Passwort gespeichert. Ansehen, kopieren, ändern oder löschen kannst du es in der Passwortverwaltung.',
-      'set.pw.countMany': '{count} Passwörter gespeichert. Ansehen, kopieren, ändern oder löschen kannst du sie in der Passwortverwaltung.',
-      'set.pw.countUnknown': 'Ansehen, kopieren, ändern oder löschen kannst du sie in der Passwortverwaltung.',
+      'set.pw.countOne': '1 Passwort gespeichert. Ansehen, kopieren, ändern oder löschen kannst du es auf der Passwort-Seite.',
+      'set.pw.countMany': '{count} Passwörter gespeichert. Ansehen, kopieren, ändern oder löschen kannst du sie auf der Passwort-Seite.',
+      'set.pw.countUnknown': 'Ansehen, kopieren, ändern oder löschen kannst du sie auf der Passwort-Seite.',
       'set.pw.manage': 'Passwörter verwalten',
       'set.pw.unavailableTitle': 'Auf diesem Gerät lassen sich keine Passwörter speichern',
       'set.pw.unavailable':
@@ -168,11 +164,11 @@
       'set.pw.unavailableLinux':
         'Unter Linux hilft meist ein Schlüsselbund wie GNOME Keyring oder KWallet. Richte ihn ein und starte den Browser neu.',
 
-      'set.admin.title': 'Admin-Bereich',
-      'set.admin.desc': 'Add-ons installieren und VPN-Server verwalten. Der Admin-Bereich ist mit einem eigenen Passwort geschützt.',
-      'set.admin.open': 'Admin-Bereich öffnen',
-      'set.admin.addonsOne': '1 Add-on installiert, davon eingeschaltet: {on}',
-      'set.admin.addonsMany': '{count} Add-ons installiert, davon eingeschaltet: {on}',
+      'set.addons.title': 'Add-ons',
+      'set.addons.desc': 'Add-ons erweitern den Browser. Auf der Add-on-Seite kannst du welche hochladen und freigegebene ein- oder ausschalten.',
+      'set.addons.open': 'Add-ons öffnen',
+      'set.addons.addonsOne': '1 Add-on freigegeben, davon eingeschaltet: {on}',
+      'set.addons.addonsMany': '{count} Add-ons freigegeben, davon eingeschaltet: {on}',
 
       'set.dl.dir': 'Speicherort',
       'set.dl.default': 'Der normale Downloads-Ordner deines Systems',
@@ -230,7 +226,7 @@
       'set.nav.passwords': 'Passwords',
       'set.nav.downloads': 'Downloads',
       'set.nav.data': 'Browsing data',
-      'set.nav.admin': 'Add-ons and admin',
+      'set.nav.addons': 'Add-ons',
       'set.nav.about': 'About',
 
       'set.saved': 'Saved',
@@ -318,12 +314,8 @@
 
       'set.vpn.lead':
         'Cubiq VPN connects the browser to a server of your own. Websites then see the server’s IP address instead of yours, and everything you do in the browser travels encrypted through this tunnel. Other apps on your PC do not use the VPN – it only protects Cubiq Browser.',
-      'set.vpn.noServerShort': 'No server added yet – the admin does that in the admin area.',
-      'set.vpn.noServer':
-        'No server added yet. The admin first has to add a Cubiq VPN server in the admin area – after that you can turn the VPN on here.',
-      'set.vpn.adminTitle': 'VPN servers are managed by the admin',
-      'set.vpn.adminDesc':
-        'Adding or removing servers is only possible in the admin area – you need the admin password for that. Selecting, testing and turning on works here.',
+      'set.vpn.noServerShort': 'No VPN server has been set up for this browser yet.',
+      'set.vpn.noServer': 'No VPN server has been set up for this browser yet. Once one is set up, you can turn the VPN on here.',
       'set.vpn.lineOff': 'Websites see your own IP address. Selected server: {server}',
       'set.vpn.lineConnecting': 'Connecting to {server} …',
       'set.vpn.retrying': 'The browser keeps trying by itself.',
@@ -373,11 +365,11 @@
         'Your system does not offer the browser a secure store. So that passwords do not lie unprotected on the disk, Cubiq Browser saves none here and fills nothing in.',
       'set.pw.unavailableLinux': 'On Linux a keyring such as GNOME Keyring or KWallet usually helps. Set it up and restart the browser.',
 
-      'set.admin.title': 'Admin area',
-      'set.admin.desc': 'Install add-ons and manage VPN servers. The admin area is protected by its own password.',
-      'set.admin.open': 'Open admin area',
-      'set.admin.addonsOne': '1 add-on installed, turned on: {on}',
-      'set.admin.addonsMany': '{count} add-ons installed, turned on: {on}',
+      'set.addons.title': 'Add-ons',
+      'set.addons.desc': 'Add-ons extend the browser. On the add-ons page you can upload some and turn approved ones on or off.',
+      'set.addons.open': 'Open add-ons',
+      'set.addons.addonsOne': '1 add-on approved, turned on: {on}',
+      'set.addons.addonsMany': '{count} add-ons approved, turned on: {on}',
 
       'set.dl.dir': 'Save location',
       'set.dl.default': 'Your system’s regular Downloads folder',
@@ -449,7 +441,7 @@
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const SECTION_ALIAS = { allgemein: 'general', suche: 'search', datenschutz: 'shield', privacy: 'shield', passwoerter: 'passwords', daten: 'data', addons: 'admin', verwaltung: 'admin', ueber: 'about' };
+  const SECTION_ALIAS = { allgemein: 'general', suche: 'search', datenschutz: 'shield', privacy: 'shield', passwoerter: 'passwords', daten: 'data', addons: 'addons', ueber: 'about' };
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const sigs = new Map(); // merkt sich, womit eine Liste zuletzt gezeichnet wurde – spart unnötiges Neuzeichnen
 
@@ -670,7 +662,7 @@
     renderPasswords();
     renderDownloads();
     renderData();
-    renderAdmin();
+    renderAddonsInfo();
     renderAbout();
   }
 
@@ -1142,15 +1134,15 @@
     if (state.settings) renderPasswords();
   }
 
-  // ---------------------------------------------------------------- Add-ons und Verwaltung
+  // ---------------------------------------------------------------- Add-ons
 
-  function renderAdmin() {
-    const note = $('#admin-addons');
-    const list = Array.isArray(state.addons) ? state.addons : [];
+  function renderAddonsInfo() {
+    const note = $('#addons-count');
+    const list = (Array.isArray(state.addons) ? state.addons : []).filter((addon) => addon && addon.status !== 'pending');
     note.hidden = !list.length;
     if (!list.length) return;
     const on = fmtNumber(list.filter((addon) => addon && addon.enabled).length);
-    setText(note, list.length === 1 ? t('set.admin.addonsOne', { on }) : t('set.admin.addonsMany', { count: fmtNumber(list.length), on }));
+    setText(note, list.length === 1 ? t('set.addons.addonsOne', { on }) : t('set.addons.addonsMany', { count: fmtNumber(list.length), on }));
   }
 
   async function refreshAddons() {
@@ -1160,10 +1152,10 @@
     } catch {
       /* bleibt beim alten Stand */
     }
-    if (state.settings) renderAdmin();
+    if (state.settings) renderAddonsInfo();
   }
 
-  // Admin-Bereich und Passwortverwaltung sind eigene Seiten des Browsers.
+  // Add-ons und Passwörter haben eigene Seiten.
   async function openInternal(page, section) {
     try {
       await api.call('nav.internal', page, section || '');
@@ -1471,7 +1463,7 @@
     });
     api.on('addons', (list) => {
       state.addons = Array.isArray(list) ? list : null;
-      if (state.settings) renderAdmin();
+      if (state.settings) renderAddonsInfo();
     });
 
     // Passwörter und Add-ons sind Zugaben: Fehlt eine Antwort, bleibt der Rest der Seite benutzbar.

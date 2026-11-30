@@ -22,6 +22,10 @@
   --nt-logo-glow: color-mix(in srgb, var(--color-private-400) 40%, transparent);
   --nt-line: color-mix(in srgb, var(--color-private-300) 6%, transparent);
 }
+/* … und das Logo in Lila */
+:root.private .nt-logo {
+  content: url("cubiq://res/logo-private.png");
+}
 
 html {
   height: 100%;

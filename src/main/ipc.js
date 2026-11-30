@@ -12,6 +12,7 @@ const sessions = require('./sessions');
 const admin = require('./admin');
 const passwords = require('./passwords');
 const addons = require('./addons');
+const totp = require('./totp');
 const win = require('./window');
 const engines = require('../shared/engines');
 
@@ -172,7 +173,8 @@ async function suggestions(input, isPrivate = false) {
 
 // ------------------------------------------------------------- Interne Seiten
 
-const INTERNAL_PAGES = ['settings', 'history', 'bookmarks', 'downloads', 'admin', 'passwords'];
+// Der Admin-Bereich fehlt hier mit Absicht: Er ist nur über seine Adresse erreichbar, nichts im Browser führt hin.
+const INTERNAL_PAGES = ['settings', 'history', 'bookmarks', 'downloads', 'passwords', 'addons'];
 
 // Passwort speichern? – Rückfragen, die gerade in einem Fenster angezeigt werden.
 const pendingLogins = new Map(); // id -> { origin, username, password, winRef }
@@ -271,21 +273,39 @@ const internalApi = {
   'admin.changePassword': (w, oldPassword, newPassword) => admin.changePassword(oldPassword, newPassword),
   // ---- Add-ons
   'addons.list': () => addons.list(),
+  // Hochladen darf jeder – das Add-on wird geprüft und wartet auf die Freigabe.
+  'addons.submitFolder': async (w) => {
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory'] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
+    return addons.installFolder(res.filePaths[0], false);
+  },
+  'addons.submitFile': async (w) => {
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openFile'], filters: [{ name: 'Add-ons', extensions: ['zip', 'crx', 'xpi'] }] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
+    return addons.installFile(res.filePaths[0], false);
+  },
+  'addons.withdraw': (w, id) => (addons.statusOf(String(id)) === 'pending' ? addons.remove(String(id)) : addons.list()),
+  'addons.setEnabled': (w, id, enabled) => addons.setEnabled(String(id), Boolean(enabled)),
+  // Nur der Admin: freigeben, ablehnen, entfernen – oder selbst installieren (sofort freigegeben).
+  'addons.approve': (w, id) => {
+    admin.required();
+    return addons.approve(String(id));
+  },
+  'addons.reject': (w, id) => {
+    admin.required();
+    return addons.statusOf(String(id)) === 'pending' ? addons.remove(String(id)) : addons.list();
+  },
   'addons.installFolder': async (w) => {
     admin.required();
     const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory'] });
     if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
-    return addons.installFolder(res.filePaths[0]);
+    return addons.installFolder(res.filePaths[0], true);
   },
   'addons.installFile': async (w) => {
     admin.required();
     const res = await dialog.showOpenDialog(w.win, { properties: ['openFile'], filters: [{ name: 'Add-ons', extensions: ['zip', 'crx', 'xpi'] }] });
     if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
-    return addons.installFile(res.filePaths[0]);
-  },
-  'addons.setEnabled': (w, id, enabled) => {
-    admin.required();
-    return addons.setEnabled(String(id), Boolean(enabled));
+    return addons.installFile(res.filePaths[0], true);
   },
   'addons.remove': (w, id) => {
     admin.required();
@@ -315,6 +335,16 @@ const internalApi = {
   'passwords.never.list': () => passwords.neverList(),
   'passwords.never.remove': (w, origin) => passwords.neverRemove(String(origin)),
   'passwords.generate': (w, length) => passwords.generate(length),
+  // 2-Faktor: aktueller Code { code, remaining, period }, von Hand setzen (Geheimnis oder otpauth://-Adresse), entfernen
+  'passwords.totp.code': (w, id) => passwords.totpCode(String(id)),
+  'passwords.totp.set': (w, id, text) => passwords.totpSet(String(id), String(text || '')),
+  'passwords.totp.remove': (w, id) => passwords.totpRemove(String(id)),
+  'passwords.totp.copy': (w, id) => {
+    const now = passwords.totpCode(String(id));
+    if (!now) return false;
+    require('electron').clipboard.writeText(now.code);
+    return true;
+  },
   'downloads.list': (w) => downloads.all(w.isPrivate),
   'downloads.action': (w, id, what) => downloads.all(w.isPrivate).some((d) => d.id === id) && downloads.action(String(id), String(what)),
   'downloads.clear': (w) => downloads.clearFinished(w.isPrivate),
@@ -393,6 +423,11 @@ function registerPasswordChannels() {
     const ctx = passwordContext(event);
     if (!ctx || !data.getSettings().passwordAutofill) return [];
     return passwords.loginsFor(ctx.origin).map(({ username, password }) => ({ username, password }));
+  });
+  ipcMain.handle('pw:totp', (event) => {
+    const ctx = passwordContext(event);
+    if (!ctx || !data.getSettings().passwordAutofill) return '';
+    return passwords.totpFor(ctx.origin);
   });
   ipcMain.on('pw:used', (event, username) => {
     const ctx = passwordContext(event);
@@ -480,6 +515,43 @@ function register() {
   handle('suggest', (w, input) => suggestions(String(input || ''), w.isPrivate));
   handle('vpn:toggle', (w, on) => vpnSetEnabled(Boolean(on)));
   handle('vpn:select', (w, id) => vpnSelect(String(id)));
+  // „2-Faktor hinzufügen“: sucht auf der gerade sichtbaren Seite den Einrichtungs-QR-Code und legt ihn im Tresor ab.
+  handle('totp:scan', async (w) => {
+    const tab = w.activeTab();
+    const wc = tab && tab.view.webContents;
+    const origin = wc && !wc.isDestroyed() ? passwords.originOf(wc.getURL()) : '';
+    if (!origin) return { ok: false, error: 'bad-page' };
+    let text = '';
+    try {
+      // Manche Seiten bieten die Einrichtung auch als Link an – der ist zuverlässiger als das Bild.
+      text = await wc.executeJavaScript(
+        `(() => { const a = document.querySelector('a[href^="otpauth://"]'); if (a) return a.href; const m = document.body && document.body.innerText.match(/otpauth:\\/\\/totp\\/[^\\s"'<>]+/); return m ? m[0] : ''; })()`,
+        true,
+      );
+    } catch {
+      text = '';
+    }
+    if (!/^otpauth:\/\//i.test(String(text))) {
+      try {
+        text = totp.readQr(await wc.capturePage());
+      } catch {
+        text = '';
+      }
+    }
+    if (!text) return { ok: false, error: 'no-qr' };
+    let params;
+    try {
+      params = totp.parse(text);
+    } catch (err) {
+      return { ok: false, error: /^otpauth:/i.test(text) ? err.message : 'not-totp' };
+    }
+    const entry = passwords.totpSave(origin, params);
+    return { ok: true, id: entry.id, host: entry.host, account: params.account || entry.username, issuer: params.issuer, code: totp.code(params).code };
+  });
+  on('totp:copy', (w, id) => {
+    const now = passwords.totpCode(String(id));
+    if (now) require('electron').clipboard.writeText(now.code);
+  });
   handle('vpn:check-ip', async () => {
     try {
       return { ok: true, ip: await checkIp() };

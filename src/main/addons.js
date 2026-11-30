@@ -1,7 +1,8 @@
 'use strict';
 // Add-ons im WebExtension-Format (wie bei Chrome und Firefox: ein Ordner mit manifest.json). Installiert wird aus
 // einem Ordner oder einer Datei (.zip, .crx, .xpi); der Inhalt wird in den Benutzerordner kopiert und von dort
-// geladen. Installieren, ein-/ausschalten und entfernen darf nur der Admin (geprüft in ipc.js).
+// geladen. Jeder darf ein Add-on hochladen: Es wird automatisch geprüft (inspect) und wartet dann auf die Freigabe
+// durch den Admin – erst danach wird es geladen. Freigeben, ablehnen und entfernen darf nur der Admin (ipc.js).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,7 +17,8 @@ const MAX_FILES = 5000;
 const MAX_BYTES = 100 * 1024 * 1024;
 
 let ses = null;
-let items = []; // { key, dir, enabled, added }
+let items = []; // { key, dir, status: 'pending' | 'approved', enabled, added, report }
+const MAX_PENDING = 20;
 const loaded = new Map(); // key -> Extension
 const errors = new Map(); // key -> Fehlertext
 
@@ -70,8 +72,11 @@ function describe(item) {
     extensionId: ext ? ext.id : '',
     name: localized(item.dir, manifest, manifest.name).slice(0, 80) || path.basename(item.dir),
     version: String(manifest.version || '').slice(0, 30),
+    status: item.status === 'approved' ? 'approved' : 'pending',
+    added: item.added || 0,
+    report: item.report || { verdict: 'review', files: 0, bytes: 0, findings: [] },
     description: localized(item.dir, manifest, manifest.description).slice(0, 300),
-    enabled: Boolean(item.enabled),
+    enabled: item.status === 'approved' && Boolean(item.enabled),
     permissions: perms.filter((x) => !/[*/:]/.test(x)).slice(0, 40),
     hostPermissions: [...hosts].filter((h) => typeof h === 'string').slice(0, 40),
     hasPopup: Boolean(action.default_popup),
@@ -112,8 +117,82 @@ async function init(session) {
   ses = session;
   const stored = store.load('addons', []);
   items = stored.filter((x) => x && typeof x.key === 'string' && typeof x.dir === 'string' && x.dir.startsWith(baseDir()) && fs.existsSync(x.dir));
-  for (const item of items) if (item.enabled) await load(item);
+  // Einträge aus früheren Versionen (ohne Status) hat der Admin selbst installiert – sie gelten als freigegeben.
+  for (const item of items) if (item.status !== 'pending' && item.status !== 'approved') item.status = 'approved';
+  for (const item of items) if (item.status === 'approved' && item.enabled) await load(item);
   events.emit('change', list());
+}
+
+// ------------------------------------------------------------- Automatische Prüfung
+
+const FORBIDDEN = new Set(['nativeMessaging', 'debugger']); // gäben Zugriff über den Browser hinaus
+const SENSITIVE = new Set(['cookies', 'history', 'downloads', 'webRequest', 'webRequestBlocking', 'proxy', 'management', 'privacy', 'clipboardRead', 'scripting', 'tabs', 'browsingData', 'declarativeNetRequest']);
+
+// Sieht sich Manifest und Dateien an und liefert einen Bericht: Urteil ('ok' | 'review' | 'risky') und Funde.
+// 'forbidden: true' heißt: wird gar nicht erst angenommen.
+function inspect(dir) {
+  const findings = [];
+  const add = (level, code, detail = '') => findings.push({ level, code, detail: String(detail).slice(0, 200) });
+  const manifest = readManifest(dir);
+  let files = 0;
+  let bytes = 0;
+  const scripts = [];
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) {
+        files++;
+        const size = fs.statSync(full).size;
+        bytes += size;
+        if (/\.(js|mjs|html?)$/i.test(entry.name) && size < 2 * 1024 * 1024 && scripts.length < 400) scripts.push(full);
+      }
+    }
+  };
+  walk(dir);
+
+  const perms = (manifest.permissions || []).filter((p) => typeof p === 'string');
+  const forbidden = perms.filter((p) => FORBIDDEN.has(p));
+  const sensitive = perms.filter((p) => SENSITIVE.has(p));
+  if (sensitive.length) add('warn', 'perm-sensitive', sensitive.join(', '));
+  const hosts = [...(manifest.host_permissions || []), ...perms.filter((p) => /[*/:]/.test(p))];
+  for (const cs of manifest.content_scripts || []) hosts.push(...(cs.matches || []));
+  if (hosts.some((h) => /^<all_urls>$|^\*:\/\/\*\/|^https?:\/\/\*\//.test(String(h)))) add('warn', 'broad-hosts');
+  const csp = JSON.stringify(manifest.content_security_policy || '');
+  if (/unsafe-eval|unsafe-inline|https?:\/\//.test(csp)) add('warn', 'csp-unsafe');
+  if (manifest.background) add('info', 'background');
+  if (files > 800) add('info', 'many-files', String(files));
+
+  const external = new Set();
+  let evalHits = 0;
+  let remote = false;
+  let obfuscated = false;
+  let passwordFields = false;
+  for (const file of scripts) {
+    let text = '';
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    if (/\beval\s*\(|new\s+Function\s*\(|setTimeout\s*\(\s*['"`]/.test(text)) evalHits++;
+    if (/importScripts\s*\(\s*['"`]https?:|<script[^>]+src\s*=\s*['"]https?:|createElement\(\s*['"`]script['"`]\s*\)[\s\S]{0,300}\.src\s*=\s*['"`]https?:/i.test(text)) remote = true;
+    if (text.split('\n').some((line) => line.length > 20000) || /(\\x[0-9a-f]{2}){40,}|_0x[0-9a-f]{4,}/i.test(text)) obfuscated = true;
+    if (/type\s*=\s*\\?['"]password|\[type=["']?password|input\[type=password/i.test(text)) passwordFields = true;
+    for (const m of text.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+      const host = m[1].toLowerCase();
+      if (!/(^|\.)(w3\.org|mozilla\.org|example\.(com|org)|github\.com|chromium\.org|google\.com\/chrome)$/.test(host)) external.add(host);
+    }
+  }
+  if (remote) add('danger', 'remote-code');
+  if (evalHits) add('warn', 'eval', String(evalHits));
+  if (obfuscated) add('warn', 'obfuscated');
+  if (passwordFields) add('warn', 'password-fields');
+  if (external.size) add('info', 'external-hosts', [...external].slice(0, 8).join(', ') + (external.size > 8 ? ' …' : ''));
+  if (!findings.length) add('info', 'no-findings');
+
+  const verdict = findings.some((f) => f.level === 'danger') ? 'risky' : findings.some((f) => f.level === 'warn') ? 'review' : 'ok';
+  return { forbidden: forbidden.length > 0, report: { verdict, files, bytes, findings } };
 }
 
 // ------------------------------------------------------------- Installieren
@@ -197,9 +276,11 @@ function manifestRoot(dir) {
   throw new Error('invalid');
 }
 
-async function finish(dir, tmpRoot) {
+// approve = true: der Admin installiert selbst (sofort freigegeben). Sonst wartet das Add-on auf die Freigabe.
+async function finish(dir, tmpRoot, approve) {
   let item = null;
   try {
+    if (!approve && items.filter((x) => x.status === 'pending').length >= MAX_PENDING) return { ok: false, error: 'queue-full' };
     const root = manifestRoot(dir);
     readManifest(root);
     const key = crypto.randomBytes(6).toString('hex');
@@ -207,9 +288,14 @@ async function finish(dir, tmpRoot) {
     fs.mkdirSync(baseDir(), { recursive: true });
     if (root.startsWith(baseDir() + path.sep)) fs.renameSync(root, target);
     else copyTree(root, target);
-    item = { key, dir: target, enabled: true, added: Date.now() };
+    const checked = inspect(target);
+    if (checked.forbidden) {
+      fs.rmSync(target, { recursive: true, force: true });
+      return { ok: false, error: 'forbidden' };
+    }
+    item = { key, dir: target, status: approve ? 'approved' : 'pending', enabled: Boolean(approve), added: Date.now(), report: checked.report };
     items.push(item);
-    await load(item);
+    if (approve) await load(item);
     persist();
     return { ok: true, addon: describe(item) };
   } catch (err) {
@@ -220,11 +306,11 @@ async function finish(dir, tmpRoot) {
   }
 }
 
-function installFolder(dir) {
-  return finish(dir, null);
+function installFolder(dir, approve = false) {
+  return finish(dir, null, approve);
 }
 
-async function installFile(file) {
+async function installFile(file, approve = false) {
   const tmp = path.join(baseDir(), `tmp-${crypto.randomBytes(4).toString('hex')}`);
   try {
     if (fs.statSync(file).size > MAX_BYTES) return { ok: false, error: 'too-large' };
@@ -234,12 +320,29 @@ async function installFile(file) {
     fs.rmSync(tmp, { recursive: true, force: true });
     return { ok: false, error: ['invalid', 'too-large'].includes(err.message) ? err.message : 'invalid' };
   }
-  return finish(tmp, tmp);
+  return finish(tmp, tmp, approve);
+}
+
+// Freigabe durch den Admin: ab jetzt wird das Add-on geladen.
+async function approveItem(key) {
+  const item = items.find((x) => x.key === key);
+  if (item && item.status !== 'approved') {
+    item.status = 'approved';
+    item.enabled = true;
+    await load(item);
+    persist();
+  }
+  return list();
+}
+
+function statusOf(key) {
+  const item = items.find((x) => x.key === key);
+  return item ? item.status : null;
 }
 
 async function setEnabled(key, enabled) {
   const item = items.find((x) => x.key === key);
-  if (!item) return list();
+  if (!item || item.status !== 'approved') return list();
   item.enabled = Boolean(enabled);
   if (item.enabled) await load(item);
   else unload(item);
@@ -291,4 +394,4 @@ function openPage(key, kind, parent) {
   return true;
 }
 
-module.exports = { events, init, list, installFolder, installFile, setEnabled, remove, openPage };
+module.exports = { events, init, list, installFolder, installFile, approve: approveItem, statusOf, setEnabled, remove, openPage };

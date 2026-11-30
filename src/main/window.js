@@ -12,6 +12,7 @@ const i18n = require('../shared/i18n');
 
 const NEWTAB = 'cubiq://newtab/';
 const ICON = path.join(__dirname, '..', 'pages', 'res', 'logo.png'); // liegt im Programm selbst (auch gepackt)
+const ICON_PRIVATE = path.join(__dirname, '..', 'pages', 'res', 'logo-private.png'); // lila für private Fenster
 const PRELOAD_UI = path.join(__dirname, '..', 'preload', 'ui.js');
 const PRELOAD_TAB = path.join(__dirname, '..', 'preload', 'tab.js');
 
@@ -121,7 +122,7 @@ class CubiqWindow {
       titleBarStyle: mac ? 'hiddenInset' : undefined,
       trafficLightPosition: mac ? { x: 14, y: 13 } : undefined,
       backgroundColor: '#0c100e',
-      icon: ICON,
+      icon: isPrivate ? ICON_PRIVATE : ICON,
       title: isPrivate ? 'Cubiq Browser (Privat)' : 'Cubiq Browser',
       webPreferences: {
         preload: PRELOAD_UI,

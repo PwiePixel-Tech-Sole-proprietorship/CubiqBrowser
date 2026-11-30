@@ -2,7 +2,10 @@
 // Admin-Bereich (cubiq://admin/): Admin-Passwort einrichten, anmelden, VPN-Server und Add-ons verwalten.
 // Alles läuft über window.cubiq – die Seite selbst spricht nie mit dem Netz. Ob entsperrt ist, entscheidet allein
 // der Hauptprozess: Jede Admin-Methode kann dort mit 'admin-required' scheitern, dann geht es zurück zur Anmeldung.
-// Fremde Daten (Servernamen, Namen und Beschreibungen von Add-ons, Fehlermeldungen) werden nur als Text eingesetzt.
+// Fremde Daten (Servernamen, Namen und Beschreibungen von Add-ons, Fundstellen der Prüfung, Fehlermeldungen) werden
+// nur als Text eingesetzt.
+// Add-ons, die Nutzer hochladen, landen hier unter „Zur Prüfung“ und sind erst nach der Freigabe aktiv. Die Texte zu
+// den Funden der automatischen Prüfung ('chk.…') liefert das Grundwörterbuch.
 
 (function () {
   const api = window.cubiq;
@@ -120,15 +123,22 @@
         'Add-ons können Seiten lesen und verändern, die du besuchst – auch das, was du dort eintippst. Installiere nur Add-ons, die du kennst und deren Quelle du vertraust.',
       'adm.addons.installFolder': 'Aus Ordner installieren',
       'adm.addons.installFile': 'Aus Datei installieren (.zip, .crx, .xpi)',
-      'adm.addons.installHint': 'Ein Add-on ist ein Ordner mit einer Datei manifest.json – oder so ein Ordner, verpackt als .zip, .crx oder .xpi.',
+      'adm.addons.installTitle': 'Selbst installieren',
+      'adm.addons.installHint':
+        'Ein Add-on ist ein Ordner mit einer Datei manifest.json – oder so ein Ordner, verpackt als .zip, .crx oder .xpi. Was du hier installierst, wird automatisch geprüft und ist sofort freigegeben.',
+      'adm.addons.uploadHint': 'Nutzer laden Add-ons über',
+      'adm.addons.uploadHint2': 'hoch – die landen hier oben zur Prüfung und sind erst nach deiner Freigabe aktiv.',
       'adm.addons.installing': 'Add-on wird installiert …',
       'adm.addons.installed': '„{name}“ installiert',
       'adm.addons.installedError': '„{name}“ wurde installiert, ließ sich aber nicht starten. Details stehen beim Add-on.',
       'adm.addons.err.invalid':
         'Das ist kein gültiges Add-on. Im Ordner oder in der Datei muss ganz oben eine lesbare manifest.json liegen.',
+      'adm.addons.err.tooLarge': 'Das Add-on ist zu groß und wurde deshalb nicht installiert.',
+      'adm.addons.err.forbidden':
+        'Die automatische Prüfung hat dieses Add-on abgelehnt – zum Beispiel, weil es Berechtigungen verlangt, die der Cubiq Browser nicht erlaubt.',
       'adm.addons.err.other': 'Das Add-on ließ sich nicht installieren ({detail}).',
-      'adm.addons.list': 'Installierte Add-ons',
-      'adm.addons.empty': 'Noch kein Add-on installiert.',
+      'adm.addons.list': 'Freigegebene Add-ons',
+      'adm.addons.empty': 'Noch kein Add-on freigegeben.',
       'adm.addons.loadFailed': 'Die Liste der Add-ons ließ sich nicht laden.',
       'adm.addons.version': 'Version {v}',
       'adm.addons.active': 'Aktiv',
@@ -151,6 +161,46 @@
       'adm.addons.removeText': 'Das Add-on wird aus dem Browser entfernt. Du kannst es später wieder installieren.',
       'adm.addons.removed': '„{name}“ entfernt',
       'adm.addons.loadError': 'Dieses Add-on ließ sich nicht laden: {error}',
+      'adm.addons.report': 'Ergebnis der Prüfung',
+
+      'adm.review.title': 'Zur Prüfung',
+      'adm.review.lead':
+        'Diese Add-ons wurden hochgeladen und warten auf dich. Sie sind erst aktiv, wenn du sie freigibst. Die automatische Prüfung hilft dir bei der Entscheidung – sie ersetzt deinen eigenen Blick nicht.',
+      'adm.review.empty': 'Nichts zu prüfen',
+      'adm.review.count': '{n} zur Prüfung',
+      'adm.review.navLabel': 'Add-ons – {n} zur Prüfung',
+      'adm.review.waiting': 'Wartet auf Freigabe',
+      'adm.review.uploaded': 'Hochgeladen: {date}',
+      'adm.review.file': '1 Datei',
+      'adm.review.files': '{n} Dateien',
+      'adm.review.auto': 'Automatische Prüfung',
+      'adm.review.verdict.ok': 'Unauffällig',
+      'adm.review.verdict.review': 'Genau ansehen',
+      'adm.review.verdict.risky': 'Riskant',
+      'adm.review.verdict.none': 'Nicht geprüft',
+      'adm.review.level.info': 'Info',
+      'adm.review.level.warn': 'Warnung',
+      'adm.review.level.danger': 'Gefahr',
+      'adm.review.noFindings': 'Die automatische Prüfung hat nichts Auffälliges gefunden.',
+      'adm.review.noReport': 'Für dieses Add-on liegt kein Ergebnis der automatischen Prüfung vor.',
+      'adm.review.moreFindings': '+ {n} weitere Funde',
+      'adm.review.approve': 'Freigeben',
+      'adm.review.approving': 'Wird freigegeben …',
+      'adm.review.approved': '„{name}“ freigegeben',
+      'adm.review.approvedError': '„{name}“ wurde freigegeben, ließ sich aber nicht starten. Details stehen beim Add-on.',
+      'adm.review.riskyTitle': '„{name}“ trotzdem freigeben?',
+      'adm.review.riskyText':
+        'Die automatische Prüfung stuft dieses Add-on als riskant ein. Nach der Freigabe ist es für alle aktiv, die diesen Browser benutzen. Gib es nur frei, wenn du der Quelle vertraust.',
+      'adm.review.unknownText':
+        'Für dieses Add-on liegt kein Ergebnis der automatischen Prüfung vor. Nach der Freigabe ist es für alle aktiv, die diesen Browser benutzen. Gib es nur frei, wenn du der Quelle vertraust.',
+      'adm.review.riskyOk': 'Trotzdem freigeben',
+      'adm.review.reject': 'Ablehnen',
+      'adm.review.rejectTitle': '„{name}“ ablehnen?',
+      'adm.review.rejectText': 'Das Add-on wird abgelehnt und dabei aus dem Browser gelöscht. Wer es nutzen möchte, muss es neu hochladen.',
+      'adm.review.rejectOk': 'Ablehnen und löschen',
+      'adm.review.rejected': '„{name}“ abgelehnt und gelöscht',
+      'adm.review.gone': 'Dieses Add-on wartet nicht mehr auf die Prüfung.',
+
       'adm.addons.limitsTitle': 'Gut zu wissen',
       'adm.addons.limits':
         'Der Cubiq Browser versteht das WebExtension-Format, das auch Chrome und Firefox benutzen. Unterstützt werden vor allem Inhaltsskripte, ein Hintergrundskript, Popup- und Optionsseite und der Speicher (storage). Nicht jede Schnittstelle ist vorhanden – manche Add-ons laufen deshalb nur zum Teil oder gar nicht.',
@@ -275,14 +325,21 @@
         'Add-ons can read and change the pages you visit – including what you type there. Only install add-ons you know and whose source you trust.',
       'adm.addons.installFolder': 'Install from folder',
       'adm.addons.installFile': 'Install from file (.zip, .crx, .xpi)',
-      'adm.addons.installHint': 'An add-on is a folder with a manifest.json file – or such a folder packed as .zip, .crx or .xpi.',
+      'adm.addons.installTitle': 'Install it yourself',
+      'adm.addons.installHint':
+        'An add-on is a folder with a manifest.json file – or such a folder packed as .zip, .crx or .xpi. What you install here is checked automatically and approved right away.',
+      'adm.addons.uploadHint': 'Users upload add-ons at',
+      'adm.addons.uploadHint2': '– those show up for review at the top of this section and only become active once you approve them.',
       'adm.addons.installing': 'Installing add-on …',
       'adm.addons.installed': '“{name}” installed',
       'adm.addons.installedError': '“{name}” was installed but could not be started. See the add-on for details.',
       'adm.addons.err.invalid': 'This is not a valid add-on. The folder or file must contain a readable manifest.json at the top level.',
+      'adm.addons.err.tooLarge': 'The add-on is too large and was therefore not installed.',
+      'adm.addons.err.forbidden':
+        'The automatic check rejected this add-on – for example because it asks for permissions that Cubiq Browser does not allow.',
       'adm.addons.err.other': 'The add-on could not be installed ({detail}).',
-      'adm.addons.list': 'Installed add-ons',
-      'adm.addons.empty': 'No add-on installed yet.',
+      'adm.addons.list': 'Approved add-ons',
+      'adm.addons.empty': 'No add-on approved yet.',
       'adm.addons.loadFailed': 'The list of add-ons could not be loaded.',
       'adm.addons.version': 'Version {v}',
       'adm.addons.active': 'Active',
@@ -305,6 +362,46 @@
       'adm.addons.removeText': 'The add-on is removed from the browser. You can install it again later.',
       'adm.addons.removed': '“{name}” removed',
       'adm.addons.loadError': 'This add-on could not be loaded: {error}',
+      'adm.addons.report': 'Result of the check',
+
+      'adm.review.title': 'For review',
+      'adm.review.lead':
+        'These add-ons were uploaded and are waiting for you. They only become active once you approve them. The automatic check helps you decide – it does not replace your own look.',
+      'adm.review.empty': 'Nothing to review',
+      'adm.review.count': '{n} for review',
+      'adm.review.navLabel': 'Add-ons – {n} for review',
+      'adm.review.waiting': 'Waiting for approval',
+      'adm.review.uploaded': 'Uploaded: {date}',
+      'adm.review.file': '1 file',
+      'adm.review.files': '{n} files',
+      'adm.review.auto': 'Automatic check',
+      'adm.review.verdict.ok': 'Nothing unusual',
+      'adm.review.verdict.review': 'Look closely',
+      'adm.review.verdict.risky': 'Risky',
+      'adm.review.verdict.none': 'Not checked',
+      'adm.review.level.info': 'Info',
+      'adm.review.level.warn': 'Warning',
+      'adm.review.level.danger': 'Danger',
+      'adm.review.noFindings': 'The automatic check found nothing unusual.',
+      'adm.review.noReport': 'There is no result of the automatic check for this add-on.',
+      'adm.review.moreFindings': '+ {n} more findings',
+      'adm.review.approve': 'Approve',
+      'adm.review.approving': 'Approving …',
+      'adm.review.approved': '“{name}” approved',
+      'adm.review.approvedError': '“{name}” was approved but could not be started. See the add-on for details.',
+      'adm.review.riskyTitle': 'Approve “{name}” anyway?',
+      'adm.review.riskyText':
+        'The automatic check rates this add-on as risky. Once approved it is active for everyone who uses this browser. Only approve it if you trust the source.',
+      'adm.review.unknownText':
+        'There is no result of the automatic check for this add-on. Once approved it is active for everyone who uses this browser. Only approve it if you trust the source.',
+      'adm.review.riskyOk': 'Approve anyway',
+      'adm.review.reject': 'Reject',
+      'adm.review.rejectTitle': 'Reject “{name}”?',
+      'adm.review.rejectText': 'The add-on is rejected and deleted from the browser. Whoever wants to use it has to upload it again.',
+      'adm.review.rejectOk': 'Reject and delete',
+      'adm.review.rejected': '“{name}” rejected and deleted',
+      'adm.review.gone': 'This add-on is no longer waiting for review.',
+
       'adm.addons.limitsTitle': 'Good to know',
       'adm.addons.limits':
         'Cubiq Browser understands the WebExtension format that Chrome and Firefox use as well. Supported are mainly content scripts, a background script, popup and options pages and storage. Not every interface is available – so some add-ons only work in part or not at all.',
@@ -349,12 +446,18 @@
     installBusy: false,
     installError: null, // Fehlerkennung oder Fehlertext
     addonBusy: new Set(), // Add-ons, die gerade umgeschaltet werden
+    reviewBusy: new Set(), // Add-ons, die gerade freigegeben oder abgelehnt werden
+    openReports: new Set(), // freigegebene Add-ons, bei denen „Ergebnis der Prüfung“ aufgeklappt ist
     accessBusy: false,
     accessError: null, // { key, field }
   };
 
   const MIN_PASSWORD = 8; // dieselbe Regel wie im Hauptprozess ('weak')
   const MAX_CHIPS = 24;
+  const MAX_FINDINGS = 40; // so viele Funde zeigt eine Karte höchstens
+  const MAX_DIALOG_FINDINGS = 6;
+  const VERDICT_ICON = { ok: 'shieldCheck', review: 'search', risky: 'warn', none: 'info' };
+  const LEVEL_RANK = { danger: 0, warn: 1, info: 2 };
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const SECTION_ALIAS = { server: 'vpn', servers: 'vpn', addon: 'addons', erweiterungen: 'addons', extensions: 'addons', zugang: 'access', passwort: 'access', password: 'access' };
   const ALL_SITES = new Set(['<all_urls>', '*://*/*', 'http://*/*', 'https://*/*', '*://*/', 'http://*/', 'https://*/']);
@@ -468,13 +571,16 @@
     toastTimer = setTimeout(() => node.classList.remove('show'), isError ? 4500 : 1800);
   }
 
-  function confirmDialog({ title, text, okLabel }) {
+  function confirmDialog({ title, text, okLabel, items }) {
     return new Promise((resolve) => {
       const dialog = $('#confirm');
       const ok = $('#confirm-ok');
       const cancel = $('#confirm-cancel');
+      const list = $('#confirm-list');
       $('#confirm-title').textContent = title;
       $('#confirm-text').textContent = text;
+      list.replaceChildren(...(items || []).map((item) => el('li', { text: item })));
+      list.hidden = !list.childElementCount;
       ok.textContent = okLabel;
       let confirmed = false;
       const onOk = () => {
@@ -589,6 +695,7 @@
     state.installError = null;
     state.installBusy = false;
     state.addonBusy.clear();
+    state.reviewBusy.clear();
     state.tests.clear();
     sigs.clear();
   }
@@ -1138,8 +1245,87 @@
     return card;
   }
 
+  // ---- Zur Prüfung: hochgeladene Add-ons, die auf die Freigabe warten
+
+  const pendingAddons = () => addons().filter((a) => a.status === 'pending').sort((a, b) => (b.added || 0) - (a.added || 0));
+
+  function findingText(finding) {
+    const key = `chk.${finding.code}`;
+    const text = I18n.t(state.lang, key, { detail: String(finding.detail || '').slice(0, 200) });
+    return text === key ? String(finding.code) : text;
+  }
+
+  function reviewCard(addon) {
+    const id = String(addon.id);
+    const name = addonName(addon);
+    const report = addon.report && typeof addon.report === 'object' ? addon.report : null;
+    const verdict = report && ['ok', 'review', 'risky'].includes(report.verdict) ? report.verdict : 'none';
+    const badgeClass = { ok: 'badge-live', review: 'badge-caution', risky: 'badge-danger', none: 'badge-plain' }[verdict];
+
+    const title = el('div', { class: 'addon-name' }, el('span', { text: name }));
+    if (addon.version) title.append(el('span', { class: 'badge badge-plain', text: t('adm.addons.version', { v: String(addon.version).slice(0, 40) }) }));
+    title.append(el('span', { class: `badge ${badgeClass}`, text: t(`adm.review.verdict.${verdict}`) }));
+    const description = String(addon.description || '').trim().slice(0, 600);
+    const text = el('div', { class: 'addon-text' }, title, el('p', { class: description ? 'addon-desc' : 'addon-desc is-none', text: description || t('adm.addons.noDesc') }));
+    const facts = [];
+    if (addon.added) facts.push(t('adm.review.uploaded', { date: new Date(addon.added).toLocaleString(state.lang === 'en' ? 'en-GB' : 'de-DE', { dateStyle: 'medium', timeStyle: 'short' }) }));
+    if (report && report.files) facts.push(t(report.files === 1 ? 'adm.review.file' : 'adm.review.files', { n: report.files }));
+    if (report && report.bytes) facts.push(`${(report.bytes / 1024).toFixed(report.bytes < 102400 ? 1 : 0)} KB`);
+    if (facts.length) text.append(el('p', { class: 'adm-review-facts', text: facts.join(' · ') }));
+
+    const card = el('li', { class: `addon adm-review is-${verdict}`, dataset: { id } }, el('div', { class: 'addon-top' }, letterTile(name, 'addon-tile'), text));
+
+    // Ergebnis der automatischen Prüfung
+    const findings = report && Array.isArray(report.findings) ? report.findings.filter((f) => f && typeof f === 'object') : [];
+    const box = el('div', { class: 'adm-findings' }, el('span', { class: 'addon-perms-label', text: t('adm.review.auto') }));
+    if (!report) box.append(el('p', { class: 'row-note', text: t('adm.review.noReport') }));
+    else if (!findings.length) box.append(el('p', { class: 'row-note', text: t('adm.review.noFindings') }));
+    else {
+      const ul = el('ul', { class: 'adm-finding-list' });
+      for (const finding of findings.slice(0, 12)) {
+        const level = ['info', 'warn', 'danger'].includes(finding.level) ? finding.level : 'info';
+        ul.append(el('li', { class: 'adm-finding' }, el('span', { class: `adm-level is-${level}`, text: t(`adm.review.level.${level}`) }), el('span', { text: findingText(finding) })));
+      }
+      if (findings.length > 12) ul.append(el('li', { class: 'adm-finding', text: t('adm.review.moreFindings', { n: findings.length - 12 }) }));
+      box.append(ul);
+    }
+    card.append(box);
+
+    const permissions = strings(addon.permissions);
+    const hosts = strings(addon.hostPermissions);
+    const isPattern = (p) => ALL_SITES.has(p) || p.includes('://');
+    const apiPerms = permissions.filter((p) => !isPattern(p));
+    const sitePerms = [...permissions.filter(isPattern), ...hosts];
+    if (apiPerms.length) card.append(el('div', { class: 'addon-perms' }, el('span', { class: 'addon-perms-label', text: t('adm.addons.perms') }), chipList(apiPerms)));
+    if (sitePerms.length) card.append(el('div', { class: 'addon-perms' }, el('span', { class: 'addon-perms-label', text: t('adm.addons.hosts') }), chipList(sitePerms)));
+
+    const action = (what, label, iconName, cls) =>
+      el('button', { class: `btn btn-sm ${cls || ''}`.trim(), type: 'button', dataset: { addon: id, action: what, fkey: `${what}:${id}` } }, icon(iconName, 'icon-sm'), el('span', { text: label }));
+    card.append(el('div', { class: 'addon-actions' }, action('approve', t('adm.review.approve'), 'check', 'btn-primary'), action('reject', t('adm.review.reject'), 'trash', 'btn-ghost addon-remove')));
+    return card;
+  }
+
+  function renderReview() {
+    const list = pendingAddons();
+    const ul = $('#review-list');
+    for (const id of ['#review-count', '#nav-review']) {
+      const badge = $(id);
+      if (!badge) continue;
+      badge.hidden = list.length === 0;
+      badge.textContent = String(list.length);
+    }
+    $('#review-lead').hidden = list.length === 0;
+    $('#review-empty').hidden = list.length > 0 || state.addons === null;
+    ul.hidden = list.length === 0;
+    const sig = JSON.stringify([state.lang, list]);
+    if (sigs.get('review') === sig) return;
+    sigs.set('review', sig);
+    ul.replaceChildren(...list.map(reviewCard));
+  }
+
   function renderAddons() {
-    const list = addons();
+    renderReview();
+    const list = addons().filter((a) => a.status !== 'pending');
     const ul = $('#addon-list');
     const empty = $('#addon-empty');
     ul.hidden = list.length === 0;
@@ -1233,6 +1419,39 @@
       } catch {
         toast(t('adm.failed'), true);
       }
+      return;
+    }
+
+    if (what === 'approve' || what === 'reject') {
+      if (addon.status !== 'pending') return toast(t('adm.review.gone'), true);
+      const report = addon.report && typeof addon.report === 'object' ? addon.report : null;
+      const risky = report && report.verdict === 'risky';
+      if (what === 'reject' || risky || !report) {
+        const confirmed = await confirmDialog(
+          what === 'reject'
+            ? { title: t('adm.review.rejectTitle', { name }), text: t('adm.review.rejectText'), okLabel: t('adm.review.rejectOk') }
+            : {
+                title: t('adm.review.riskyTitle', { name }),
+                text: t(report ? 'adm.review.riskyText' : 'adm.review.unknownText'),
+                okLabel: t('adm.review.riskyOk'),
+                items: report ? report.findings.filter((f) => f && f.level !== 'info').slice(0, 8).map(findingText) : [],
+              },
+        );
+        if (!confirmed || shownView !== 'panel') return;
+      }
+      try {
+        const list = await adminCall(what === 'approve' ? 'addons.approve' : 'addons.reject', addon.id);
+        if (Array.isArray(list)) state.addons = list;
+        else await refreshAddons();
+        const now = addons().find((a) => String(a.id) === id);
+        if (what === 'reject') toast(t('adm.review.rejected', { name }));
+        else if (now && now.error) toast(t('adm.review.approvedError', { name }), true);
+        else toast(t('adm.review.approved', { name }));
+      } catch (err) {
+        if (err instanceof LockedError) return;
+        toast(t('adm.failed'), true);
+      }
+      renderAddons();
       return;
     }
 
@@ -1441,10 +1660,12 @@
     $('#guide-copy').addEventListener('click', copyCommand);
 
     // Add-ons
-    $('#addon-list').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-action]');
-      if (button) addonAction(button.dataset.action, button.dataset.addon);
-    });
+    for (const listId of ['#addon-list', '#review-list']) {
+      $(listId).addEventListener('click', (event) => {
+        const button = event.target.closest('[data-action]');
+        if (button) addonAction(button.dataset.action, button.dataset.addon);
+      });
+    }
     $('#addon-list').addEventListener('change', (event) => {
       const toggle = event.target;
       if (toggle.type === 'checkbox' && toggle.dataset.addon) toggleAddon(toggle.dataset.addon, toggle.checked);

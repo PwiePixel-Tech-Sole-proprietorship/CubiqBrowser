@@ -32,7 +32,7 @@
         <a href="#passwords" data-nav="passwords"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="set.nav.passwords">Passwörter</span></a>
         <a href="#downloads" data-nav="downloads"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="set.nav.downloads">Downloads</span></a>
         <a href="#data" data-nav="data"><svg class="icon"><use href="#i-trash"/></svg><span data-i18n="set.nav.data">Browserdaten</span></a>
-        <a href="#admin" data-nav="admin"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.admin">Add-ons und Verwaltung</span></a>
+        <a href="#addons" data-nav="addons"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.addons">Add-ons</span></a>
         <a href="#about" data-nav="about"><svg class="icon"><use href="#i-info"/></svg><span data-i18n="set.nav.about">Über</span></a>
       </nav>
     </aside>
@@ -287,15 +287,6 @@
         <div class="card set-card">
           <ul class="server-list" id="vpn-servers" aria-labelledby="h-servers" tabindex="-1"></ul>
           <p class="set-empty" id="vpn-empty" data-i18n="set.vpn.noServer" hidden></p>
-          <div class="row row-wrap row-admin">
-            <div class="row-text">
-              <div class="row-title" data-i18n="set.vpn.adminTitle">VPN-Server verwaltet der Admin</div>
-              <p class="row-desc" id="d-vpn-admin" data-i18n="set.vpn.adminDesc"></p>
-            </div>
-            <div class="row-control">
-              <button class="btn" type="button" data-internal="admin" data-section="vpn" aria-describedby="d-vpn-admin"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="set.admin.open">Admin-Bereich öffnen</span></button>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -414,18 +405,18 @@
         </div>
       </section>
 
-      <!-- ============================================================ Add-ons und Verwaltung -->
-      <section class="set-section" id="admin" aria-labelledby="h-admin">
-        <h2 class="set-title" id="h-admin" tabindex="-1"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.admin">Add-ons und Verwaltung</span></h2>
+      <!-- ============================================================ Add-ons -->
+      <section class="set-section" id="addons" aria-labelledby="h-addons">
+        <h2 class="set-title" id="h-addons" tabindex="-1"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="set.nav.addons">Add-ons</span></h2>
         <div class="card set-card">
           <div class="row row-wrap">
             <div class="row-text">
-              <div class="row-title" data-i18n="set.admin.title">Admin-Bereich</div>
-              <p class="row-desc" id="d-admin" data-i18n="set.admin.desc"></p>
-              <p class="row-note" id="admin-addons" role="status" hidden></p>
+              <div class="row-title" data-i18n="set.addons.title">Add-ons</div>
+              <p class="row-desc" id="d-addons" data-i18n="set.addons.desc"></p>
+              <p class="row-note" id="addons-count" role="status" hidden></p>
             </div>
             <div class="row-control">
-              <button class="btn" type="button" data-internal="admin" aria-describedby="d-admin"><svg class="icon icon-sm"><use href="#i-lock"/></svg><span data-i18n="set.admin.open">Admin-Bereich öffnen</span></button>
+              <button class="btn" type="button" data-internal="addons" aria-describedby="d-addons"><svg class="icon icon-sm"><use href="#i-puzzle"/></svg><span data-i18n="set.addons.open">Add-ons öffnen</span></button>
             </div>
           </div>
         </div>

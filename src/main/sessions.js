@@ -16,7 +16,7 @@ const i18n = require('../shared/i18n');
 
 const PAGES_DIR = path.join(__dirname, '..', 'pages');
 const SHARED_DIR = path.join(__dirname, '..', 'shared');
-const PAGES = new Set(['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error', 'admin', 'passwords']);
+const PAGES = new Set(['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error', 'admin', 'passwords', 'addons']);
 const MAIN_PARTITION = 'persist:cubiq';
 const LAN_BYPASS = '<local>;localhost;127.0.0.1;[::1];10.0.0.0/8;172.16.0.0/12;192.168.0.0/16;169.254.0.0/16;*.local';
 
@@ -78,12 +78,16 @@ async function handleInternal(request) {
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
   }
+  // Dass nur interne Seiten diese Dateien laden können, stellt die Regel in shield.js sicher (dort wird die Anfrage
+  // der Seite zugeordnet, von der sie kommt). Eine Prüfung über die Herkunfts-Kopfzeile ist hier nicht möglich –
+  // sie fehlt zum Beispiel beim Neuladen.
   const body = await fs.promises.readFile(file); // funktioniert auch im gepackten Programm (asar)
   const headers = {
     'content-type': MIME[path.extname(file)] || 'application/octet-stream',
     'content-security-policy': CSP,
     'x-content-type-options': 'nosniff',
-    'cache-control': 'no-cache',
+    // Nicht zwischenspeichern: Eine Webseite soll nie ein Bild wiederverwenden können, das eine interne Seite lud.
+    'cache-control': 'no-store',
   };
   // Schrift und Skripte liegen unter cubiq://res – für die anderen internen Seiten (und nur für die) freigeben.
   const origin = request.headers.get('origin');
