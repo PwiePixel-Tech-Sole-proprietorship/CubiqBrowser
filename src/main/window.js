@@ -2,7 +2,7 @@
 // Ein Browserfenster: oben die Cubiq-Oberfläche (src/ui), darunter je Tab eine WebContentsView.
 
 const path = require('node:path');
-const { BrowserWindow, WebContentsView, Menu, clipboard, nativeTheme } = require('electron');
+const { BrowserWindow, WebContentsView, Menu, clipboard, nativeTheme, dialog, screen } = require('electron');
 const data = require('./data');
 const shield = require('./shield');
 const sessions = require('./sessions');
@@ -31,6 +31,7 @@ const PAGE_LIGHT = '#ffffff';
 const windows = new Set();
 const byWebContents = new Map(); // webContents.id -> { win: CubiqWindow, tab }
 let tabCounter = 0;
+let authCounter = 0;
 
 const t = (key, vars) => i18n.t(data.getSettings().language, key, vars);
 
@@ -45,7 +46,18 @@ function resolveInput(input) {
   if (/^cubiq:\/\//i.test(text)) return text;
   if (/^(https?|file|ftp|data|view-source|about|blob):/i.test(text)) {
     if (/^(file|data|view-source|blob):/i.test(text)) return null; // aus Sicherheitsgründen nicht über die Adressleiste
+    if (/^https?:\/*$/i.test(text)) return searchUrl(text);
     return text;
+  }
+  // Keine Adressen: unbekanntes Schema (mailto:, javascript: …), Benutzerangabe (E-Mail-Adresse), leeres „http://“,
+  // Zahlen wie „1.5“ und Windows-Pfade – dafür wird gesucht.
+  if (
+    /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) ||
+    /^[^/]*@/.test(text) ||
+    /^\d+(\.\d+){0,2}$/.test(text) ||
+    /^[a-z]:\\/i.test(text)
+  ) {
+    return searchUrl(text);
   }
   const looksLikeHost =
     !/\s/.test(text) &&
@@ -53,9 +65,9 @@ function resolveInput(input) {
       /^\[?[0-9a-f:.]+\]?(:\d+)?(\/|$)/i.test(text) && /[.:]/.test(text) ||
       /^[^\s/?#]+\.[a-z][a-z0-9-]{1,62}(:\d+)?([/?#].*)?$/i.test(text));
   if (looksLikeHost) {
-    const host = text.split(/[/?#:]/)[0];
-    const local = shield.isLocalHost(host);
-    return `${local ? 'http' : 'https'}://${text}`;
+    const host = shield.hostOf(`http://${text}`); // versteht auch [::1]:8080
+    const plain = shield.isLocalHost(host) || shield.httpAllowed(host);
+    return `${plain ? 'http' : 'https'}://${text}`;
   }
   return searchUrl(text);
 }
@@ -96,6 +108,7 @@ class CubiqWindow {
     }
 
     const mac = process.platform === 'darwin';
+    if (bounds && !onScreen(bounds)) bounds = { width: bounds.width, height: bounds.height };
     this.win = new BrowserWindow({
       width: bounds?.width || 1320,
       height: bounds?.height || 860,
@@ -303,6 +316,7 @@ class CubiqWindow {
         action: 'allow',
         // Das Preload stellt die Brücke nur auf cubiq://-Seiten bereit – gebraucht wird es hier für die Fehlerseite.
         overrideBrowserWindowOptions: { webPreferences: TAB_PREFERENCES },
+        outlivesOpener: true, // sonst schließt Electron diese Tabs mit, sobald der Tab zugeht, aus dem sie kamen
         createWindow: (options) => {
           const newTab = this.createTab(url, {
             active: !background,
@@ -362,6 +376,7 @@ class CubiqWindow {
     wc.on('did-navigate', (event, url) => {
       const samePage = tab.url === url;
       tab.url = url;
+      tab.pendingUrl = null;
       if (!url.startsWith('cubiq://error')) tab.schemeGuess = null;
       shield.clearUpgrade(wc.id);
       if (!samePage) {
@@ -377,7 +392,7 @@ class CubiqWindow {
     wc.on('did-navigate-in-page', (event, url, isMainFrame) => {
       if (!isMainFrame) return;
       tab.url = url;
-      if (!this.isPrivate && !isInternal(url)) data.addHistory(url, wc.getTitle());
+      if (!this.isPrivate && !isInternal(url)) data.addHistory(url, wc.getTitle(), { inPage: true });
       this.update(tab);
     });
     wc.on('page-title-updated', (event, title) => {
@@ -407,7 +422,7 @@ class CubiqWindow {
       const viaVpn = data.getSettings().vpnEnabled;
       const vpnWhy = viaVpn ? (vpn.status().state !== 'connected' ? 'down' : vpn.failureFor(host)) : null;
       const httpWouldHelp = vpnWhy ? ['refused', 'timeout', 'failed'].includes(vpnWhy) : !NO_HTTP_FALLBACK.has(code);
-      if (guess && httpWouldHelp && !data.getSettings().httpsOnly) {
+      if (guess && httpWouldHelp && (!data.getSettings().httpsOnly || shield.httpAllowed(guess.host))) {
         // https war nur geraten und „Nur HTTPS“ ist aus: still mit http weitermachen.
         wc.loadURL(guess.httpUrl).catch(() => {});
         return;
@@ -444,6 +459,20 @@ class CubiqWindow {
       this.zoom(direction === 'in' ? 'in' : 'out', tab);
     });
     wc.on('context-menu', (event, params) => this.contextMenu(tab, params));
+    // Seite will das Verlassen verhindern (ungespeicherte Eingaben): nachfragen statt den Nutzer festzuhalten.
+    wc.on('will-prevent-unload', (event) => {
+      if (this.win.isDestroyed()) return event.preventDefault();
+      const choice = dialog.showMessageBoxSync(this.win, {
+        type: 'question',
+        buttons: [t('leave.leave'), t('leave.stay')],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Cubiq Browser',
+        message: t('leave.question'),
+        detail: t('leave.detail'),
+      });
+      if (choice === 0) event.preventDefault(); // preventDefault heißt hier: Seite trotzdem verlassen
+    });
     wc.on('before-input-event', (event, input) => {
       if (require('./shortcuts').handle(this, input)) event.preventDefault();
     });
@@ -463,21 +492,35 @@ class CubiqWindow {
   activate(id) {
     const tab = this.tabs.find((x) => x.id === id);
     if (!tab) return;
+    const previous = this.activeTab();
+    if (previous && previous !== tab) {
+      if (!previous.view.webContents.isDestroyed()) previous.view.webContents.stopFindInPage('clearSelection');
+      this.leaveHtmlFullscreen(previous);
+    }
     this.activeId = id;
     for (const other of this.tabs) other.view.setVisible(other === tab && !this.overlay);
     this.layout();
     this.send('tab-active', id);
     this.setWindowTitle(tab.title);
-    if (!this.overlay) {
-      // Auf der Neuer-Tab-Seite steht die Schreibmarke gleich in der Adressleiste, sonst in der Seite.
-      const current = tab.view.webContents.getURL() || tab.url || '';
-      if (current.startsWith(NEWTAB)) this.send('focus-omnibox');
-      else tab.view.webContents.focus();
-    }
+    // Auf der Neuer-Tab-Seite steht die Schreibmarke gleich in der Adressleiste, sonst in der Seite.
+    const current = tab.view.webContents.getURL() || tab.url || '';
+    if (current.startsWith(NEWTAB)) this.send('focus-omnibox');
+    else if (!this.overlay) tab.view.webContents.focus();
   }
 
   activeTab() {
     return this.tabs.find((x) => x.id === this.activeId) || null;
+  }
+
+  // War ein Tab im Video-Vollbild, kommt mit ihm auch das Fenster wieder heraus (sonst fehlten Tabs und Adressleiste).
+  leaveHtmlFullscreen(tab) {
+    if (!this.htmlFullscreen) return;
+    this.htmlFullscreen = false;
+    const wc = tab && tab.view.webContents;
+    if (wc && !wc.isDestroyed()) wc.executeJavaScript('document.fullscreenElement && document.exitFullscreen()', true).catch(() => {});
+    if (!this.win.isDestroyed() && this.win.isFullScreen()) this.win.setFullScreen(false);
+    this.sendWinState();
+    this.layout();
   }
 
   closeTab(id) {
@@ -495,6 +538,7 @@ class CubiqWindow {
     const index = this.tabs.indexOf(tab);
     if (index < 0) return;
     if (this.closing) return;
+    if (this.activeId === tab.id) this.leaveHtmlFullscreen(null);
     this.tabs.splice(index, 1);
     if (!this.win.isDestroyed()) this.win.contentView.removeChildView(tab.view);
     const wc = tab.view.webContents;
@@ -572,8 +616,8 @@ class CubiqWindow {
 
   // ----------------------------------------------------------- Navigation
 
-  navigate(input, { newTab = false } = {}) {
-    const url = resolveInput(input);
+  navigate(input, { newTab = false, search = false } = {}) {
+    const url = search ? searchUrl(String(input).trim()) : resolveInput(input);
     if (!url) return;
     const tab = this.activeTab();
     if (newTab || !tab) {
@@ -598,12 +642,9 @@ class CubiqWindow {
         if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
         break;
       case 'reload':
-        if (tab.errorUrl) wc.loadURL(tab.errorUrl).catch(() => {});
-        else wc.reload();
-        break;
       case 'hard-reload':
         if (tab.errorUrl) wc.loadURL(tab.errorUrl).catch(() => {});
-        else wc.reloadIgnoringCache();
+        else reloadContents(wc, action === 'hard-reload');
         break;
       case 'stop':
         wc.stop();
@@ -648,7 +689,7 @@ class CubiqWindow {
     const tab = this.tabs.find((x) => x.id === tabId);
     if (!tab) return;
     const url = tab.view.webContents.getURL();
-    if (!url || isInternal(url)) return;
+    if (!/^https?:\/\//i.test(url) || tab.errorUrl) return;
     const existing = data.findBookmark(url);
     if (existing) data.removeBookmark(existing.id);
     else data.addBookmark(url, tab.title || url);
@@ -672,6 +713,26 @@ class CubiqWindow {
     } else {
       this.createTab(url);
     }
+  }
+
+  // ----------------------------------------------------------- Anmeldung (HTTP Basic/Digest, Proxy)
+
+  askCredentials(info) {
+    return new Promise((resolve) => {
+      if (this.win.isDestroyed() || this.closing) return resolve(null);
+      const id = ++authCounter;
+      this.authPending = this.authPending || new Map();
+      this.authPending.set(id, resolve);
+      this.win.show();
+      this.send('auth-request', { id, host: String(info.host || '').slice(0, 200), realm: String(info.realm || '').slice(0, 200), isProxy: Boolean(info.isProxy) });
+    });
+  }
+
+  answerCredentials(id, credentials) {
+    const resolve = this.authPending && this.authPending.get(id);
+    if (!resolve) return;
+    this.authPending.delete(id);
+    resolve(credentials);
   }
 
   // ----------------------------------------------------------- Kontextmenüs
@@ -794,6 +855,7 @@ class CubiqWindow {
 
   destroy() {
     windows.delete(this);
+    for (const resolve of (this.authPending || new Map()).values()) resolve(null);
     for (const tab of this.tabs) {
       const wc = tab.view.webContents;
       byWebContents.delete(wc.id);
@@ -801,7 +863,7 @@ class CubiqWindow {
     }
     this.tabs = [];
     if (this.isPrivate) {
-      require('./downloads').cancelPrivate();
+      require('./downloads').cancelPrivate(this.partition);
       sessions.releaseSession(this.session);
     }
     if (CubiqWindow.lastFocused === this) CubiqWindow.lastFocused = null;
@@ -809,6 +871,35 @@ class CubiqWindow {
 }
 
 CubiqWindow.lastFocused = null;
+
+// Neu laden. War die Seite das Ergebnis eines abgeschickten Formulars (POST), würde Electron stumm nichts tun –
+// dann wird die Adresse frisch geladen (das Formular wird dabei nicht noch einmal abgeschickt).
+function reloadContents(wc, ignoreCache = false) {
+  if (wc.isDestroyed()) return;
+  if (shield.mainMethod(wc.id) === 'POST') wc.loadURL(wc.getURL()).catch(() => {});
+  else if (ignoreCache) wc.reloadIgnoringCache();
+  else wc.reload();
+}
+
+// Entfernt einen Tab, der nur für einen Download aufging und leer geblieben ist.
+function closeBlankTab(wc) {
+  const entry = wc && !wc.isDestroyed() ? byWebContents.get(wc.id) : null;
+  if (!entry || !entry.tab || entry.win.tabs.length < 2) return;
+  if (!wc.getURL() && !wc.navigationHistory.canGoBack()) entry.win.closeTab(entry.tab.id);
+}
+
+// Liegt die gespeicherte Fensterposition (noch) auf einem angeschlossenen Bildschirm?
+function onScreen(b) {
+  if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return false;
+  try {
+    return screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return b.x + 100 < a.x + a.width && b.x + (b.width || 400) - 100 > a.x && b.y >= a.y - 10 && b.y + 60 < a.y + a.height;
+    });
+  } catch {
+    return false;
+  }
+}
 
 function internalTitle(url) {
   const page = url.replace(/^cubiq:\/\//, '').split(/[/?#]/)[0];
@@ -847,6 +938,9 @@ module.exports = {
   broadcast,
   eachTab,
   resolveInput,
+  guessedHttps,
+  reloadContents,
+  closeBlankTab,
   searchUrl,
   isInternal,
 };

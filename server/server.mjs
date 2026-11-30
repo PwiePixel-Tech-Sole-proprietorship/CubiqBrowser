@@ -33,6 +33,9 @@ const CONNECT_TIMEOUT = 20000;
 // Kopfzeilen mit der Browser-Adresse (X-Real-IP, CF-Connecting-IP) gelten nur, wenn die Anfrage von einem Proxy im
 // eigenen Netz kommt (Caddy, cloudflared) – sonst könnte sie jeder frei erfinden. TRUST_PROXY=1 erzwingt es.
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+// Welche Kopfzeile der vorgeschaltete Proxy setzt: Caddy und eigene Webserver „x-real-ip“, der Cloudflare-Tunnel
+// „cf-connecting-ip“. Es zählt nur diese eine – alle anderen könnte der Browser selbst mitschicken.
+const CLIENT_IP_HEADER = String(process.env.CLIENT_IP_HEADER || 'x-real-ip').toLowerCase();
 
 const T = { OPEN: 1, OPEN_OK: 2, OPEN_FAIL: 3, DATA: 4, END: 5, PAUSE: 6, RESUME: 7 };
 
@@ -300,7 +303,7 @@ const failed = new Map(); // IP -> { count, until }
 function clientIp(req) {
   const peer = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   if (!TRUST_PROXY && !(net.isIP(peer) && isPrivateIp(peer))) return peer;
-  const given = (req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || '').toString().trim();
+  const given = String(req.headers[CLIENT_IP_HEADER] || '').trim();
   return net.isIP(given) ? given : peer;
 }
 

@@ -77,7 +77,7 @@ async function vpnSetEnabled(enabled) {
     wc.setWebRTCIPHandlingPolicy(webrtcPolicy());
     // Offene Seiten neu laden: Ihre bestehenden Verbindungen (Chats, Streams, WebSockets) liefen sonst auf dem
     // alten Weg weiter – nach dem Einschalten also noch mit der eigenen IP.
-    if (/^https?:/i.test(wc.getURL())) wc.reload();
+    if (/^https?:/i.test(wc.getURL())) win.reloadContents(wc);
   }
   return { ok: true, status: vpn.status() };
 }
@@ -140,13 +140,19 @@ async function checkIp() {
 // ------------------------------------------------------------- Suchvorschläge
 
 let suggestSeq = 0;
-async function suggestions(input) {
+// Was an die Suchmaschine geht: nur Suchbegriffe. Adressen (mit Schema, Pfad, Port oder Abfrage – darin stehen oft
+// vertrauliche Dinge), sehr lange Eingaben und alles aus privaten Fenstern bleiben im Browser.
+function looksLikeAddress(q) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(q) || /[/?#@]/.test(q) || /^[^\s]+\.[a-z0-9-]{2,}(:\d+)?$/i.test(q) || /^localhost\b/i.test(q);
+}
+
+async function suggestions(input, isPrivate = false) {
   const q = (input || '').trim();
-  const local = data.localSuggestions(q, 4);
+  const local = isPrivate ? data.localSuggestions(q, 4).filter((x) => x.type === 'bookmark') : data.localSuggestions(q, 4);
   const s = data.getSettings();
   const seq = ++suggestSeq;
   let remote = [];
-  if (q && s.searchSuggestions && !/^[a-z]+:\/\//i.test(q) && q.length < 120) {
+  if (q && s.searchSuggestions && !isPrivate && !looksLikeAddress(q) && q.length < 80) {
     const engine = engines[s.searchEngine] || engines.duckduckgo;
     try {
       const text = await sessions.fetchText(engine.suggest.replace('{q}', encodeURIComponent(q)), { timeout: 2500 });
@@ -239,7 +245,7 @@ const internalApi = {
   },
   'downloads.list': (w) => downloads.all(w.isPrivate),
   'downloads.action': (w, id, what) => downloads.all(w.isPrivate).some((d) => d.id === id) && downloads.action(String(id), String(what)),
-  'downloads.clear': () => downloads.clearFinished(),
+  'downloads.clear': (w) => downloads.clearFinished(w.isPrivate),
   'downloads.chooseDir': async (w) => {
     const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory', 'createDirectory'] });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -277,7 +283,7 @@ const internalApi = {
     return app.isDefaultProtocolClient('https');
   },
   'error.allowHttp': (w, host, url) => {
-    shield.allowHttp(String(host));
+    shield.allowHttp(String(host), w.win.isPrivate);
     const tab = w.tab;
     if (tab && /^http:\/\//.test(String(url))) {
       tab.errorUrl = null;
@@ -295,8 +301,14 @@ const internalApi = {
   'nav.open': (w, url, newTab) => {
     const resolved = win.resolveInput(String(url));
     if (!resolved) return;
-    if (newTab) w.win.createTab(resolved, { active: false });
-    else w.tab.view.webContents.loadURL(resolved).catch(() => {});
+    const guess = win.guessedHttps(String(url), resolved);
+    if (newTab) {
+      w.win.createTab(resolved, { active: false }).schemeGuess = guess;
+    } else {
+      w.tab.errorUrl = null;
+      w.tab.schemeGuess = guess;
+      w.tab.view.webContents.loadURL(resolved).catch(() => {});
+    }
   },
   'nav.internal': (w, page, section) => {
     if (['settings', 'history', 'bookmarks', 'downloads'].includes(page)) w.win.openInternal(page, String(section || ''));
@@ -331,7 +343,8 @@ function register() {
   on('tab:move', (w, id, index) => w.moveTab(id, index));
   on('tab:menu', (w, id) => w.tabMenu(id));
   on('tab:mute', (w, id) => w.toggleMute(id));
-  on('nav:go', (w, input, newTab) => w.navigate(String(input || ''), { newTab: Boolean(newTab) }));
+  on('nav:go', (w, input, newTab, search) => w.navigate(String(input || ''), { newTab: Boolean(newTab), search: Boolean(search) }));
+  on('auth:reply', (w, id, user, pass) => w.answerCredentials(Number(id), user == null ? null : { user: String(user), pass: String(pass || '') }));
   on('nav:action', (w, action) => w.nav(action));
   on('nav:internal', (w, page, section) => ['settings', 'history', 'bookmarks', 'downloads'].includes(page) && w.openInternal(page, String(section || '')));
   on('ui:layout', (w, height) => w.setChromeHeight(Number(height) || 0));
@@ -348,10 +361,10 @@ function register() {
     const tab = w.activeTab();
     const host = tab && shield.hostOf(tab.view.webContents.getURL());
     if (!host) return;
-    shield.toggleSite(host);
+    shield.toggleSite(host, w.isPrivate);
     w.nav('reload');
   });
-  handle('suggest', (w, input) => suggestions(String(input || '')));
+  handle('suggest', (w, input) => suggestions(String(input || ''), w.isPrivate));
   handle('vpn:toggle', (w, on) => vpnSetEnabled(Boolean(on)));
   handle('vpn:select', (w, id) => vpnSelect(String(id)));
   handle('vpn:check-ip', async () => {

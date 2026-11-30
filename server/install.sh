@@ -78,6 +78,7 @@ OS_CODENAME=''
 OS_NAME=''
 ARCH=''
 NEW_KEY=''
+KEY_STATE=''
 NEW_KEY_NAME=''
 EXTERNAL_OK=1
 EXTERNAL_RC=0
@@ -849,6 +850,10 @@ open_web_ports() {
 setup_firewall() {
   local want=${CUBIQ_VPN_UFW:-} ports others port
   if [ "$MODE" != caddy ]; then return 0; fi
+  if [ "$want" = 0 ]; then
+    note "Die Firewall bleibt unverändert (CUBIQ_VPN_UFW=0) – 80/tcp und 443/tcp müssen von außen erreichbar sein."
+    return 0
+  fi
   if ufw_active; then
     say "Die Firewall (ufw) ist aktiv – 80/tcp, 443/tcp und 443/udp werden freigegeben."
     open_web_ports
@@ -1116,6 +1121,7 @@ first_key() {
   local list name out
   if ! list=$(compose exec -T "$SERVICE" node server.mjs token list 2>/dev/null </dev/null); then
     warn "Die Zugangsschlüssel ließen sich nicht abfragen – später: cubiq-vpn token add <Name>"
+    KEY_STATE=unknown
     return 0
   fi
   case "$list" in '' | 'Noch keine'*) ;; *) return 0 ;; esac
@@ -1125,6 +1131,7 @@ first_key() {
   name=${name:-browser}
   if ! out=$(compose exec -T "$SERVICE" node server.mjs token add "$name" 2>&1 </dev/null); then
     warn "Der Zugangsschlüssel ließ sich nicht anlegen – später: cubiq-vpn token add <Name>"
+    KEY_STATE=unknown
     return 0
   fi
   NEW_KEY=$(printf '%s\n' "$out" | grep -o 'cvpn_[A-Za-z0-9_-]\{16,\}' | head -n 1 || true)
@@ -1221,6 +1228,8 @@ summary() {
   if [ -n "$NEW_KEY" ]; then
     printf '  Schlüssel:   %s%s%s\n' "$C_BOLD" "$NEW_KEY" "$C_OFF"
     printf '               für „%s“ – wird nur dieses eine Mal angezeigt, jetzt kopieren!\n' "$NEW_KEY_NAME"
+  elif [ "$KEY_STATE" = unknown ]; then
+    printf '  Schlüssel:   noch keiner angelegt – nachholen mit: cubiq-vpn token add <Name>\n'
   else
     printf '  Schlüssel:   schon angelegt (cubiq-vpn token list) – ein neuer: cubiq-vpn token add <Name>\n'
   fi
@@ -1248,6 +1257,7 @@ cmd_setup() {
   install_docker
   fetch_code
   reexec_if_newer
+  install_link # früh, damit „cubiq-vpn logs“ auch dann geht, wenn der Start gleich scheitert
   configure
   if [ "$MODE" = caddy ]; then require_web_ports; fi
   require_local_port

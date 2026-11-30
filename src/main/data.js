@@ -55,10 +55,22 @@ function id() {
 
 function init() {
   settings = store.load('settings', DEFAULT_SETTINGS);
-  bookmarks = store.load('bookmarks', []);
-  history = store.load('history', []);
-  shortcuts = store.load('shortcuts', DEFAULT_SHORTCUTS.map((s) => ({ id: id(), ...s })));
+  // Jede Einstellung muss den Typ ihrer Vorgabe haben – sonst gilt die Vorgabe (beschädigte oder fremde Datei).
+  for (const [key, def] of Object.entries(DEFAULT_SETTINGS)) {
+    const v = settings[key];
+    const ok = Array.isArray(def) ? Array.isArray(v) : def === null ? v === null || typeof v === 'string' : typeof v === typeof def;
+    if (!ok) settings[key] = structuredClone(def);
+  }
+  settings.shieldExceptions = settings.shieldExceptions.filter((x) => typeof x === 'string');
+  settings.httpExceptions = settings.httpExceptions.filter((x) => typeof x === 'string');
+  settings.vpnServers = settings.vpnServers.filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.url === 'string');
+  const entries = (list) => list.filter((x) => x && typeof x === 'object' && typeof x.url === 'string').map((x) => ({ ...x, id: String(x.id || id()), title: String(x.title || x.url) }));
+  bookmarks = entries(store.load('bookmarks', []));
+  history = entries(store.load('history', [])).map((h) => ({ ...h, time: Number(h.time) || 0 }));
+  shortcuts = entries(store.load('shortcuts', DEFAULT_SHORTCUTS.map((s) => ({ id: id(), ...s }))));
   stats = store.load('stats', { trackersBlocked: 0, since: Date.now() });
+  if (typeof stats.trackersBlocked !== 'number') stats.trackersBlocked = 0;
+  if (typeof stats.since !== 'number') stats.since = Date.now();
 }
 
 // ------------------------------------------------------------- Einstellungen
@@ -140,10 +152,16 @@ function moveBookmark(bid, toIndex) {
 
 // ------------------------------------------------------------- Verlauf
 
-function addHistory(url, title) {
+function addHistory(url, title, { inPage = false } = {}) {
   if (!/^https?:/i.test(url)) return;
   const last = history[0];
-  if (last && last.url === url && Date.now() - last.time < 30 * 60 * 1000) {
+  // Seiten, die ihre Adresse laufend selbst ändern (Karten, Endlos-Listen), füllen den Verlauf nicht:
+  // innerhalb weniger Sekunden wird der letzte Eintrag derselben Seite nur fortgeschrieben.
+  if (inPage && last && Date.now() - last.time < 5000 && sameOrigin(last.url, url)) {
+    last.url = url;
+    if (title) last.title = title;
+    last.time = Date.now();
+  } else if (last && last.url === url && Date.now() - last.time < 30 * 60 * 1000) {
     if (title) last.title = title;
     last.time = Date.now();
   } else {
@@ -151,6 +169,14 @@ function addHistory(url, title) {
     if (history.length > HISTORY_MAX) history.length = HISTORY_MAX;
   }
   store.save('history', () => history, 1500);
+}
+
+function sameOrigin(a, b) {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
 }
 
 function updateHistoryTitle(url, title) {

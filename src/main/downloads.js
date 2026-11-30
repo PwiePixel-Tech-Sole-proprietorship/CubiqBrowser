@@ -14,7 +14,7 @@ let list = []; // gespeicherte Einträge (nur normale Fenster)
 let counter = 0;
 
 function init() {
-  list = store.load('downloads', []).filter((d) => d.state !== 'progressing');
+  list = store.load('downloads', []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string' && d.state !== 'progressing');
   for (const info of list) items.set(info.id, { item: null, info });
 }
 
@@ -33,7 +33,7 @@ function uniquePath(dir, filename) {
   return candidate;
 }
 
-function handle(item, wc, isPrivate) {
+function handle(item, wc, isPrivate, partition = '') {
   const s = data.getSettings();
   const filename = item.getFilename().replace(/[\\/:*?"<>|]/g, '_') || 'download';
   if (!s.askDownload) {
@@ -52,6 +52,7 @@ function handle(item, wc, isPrivate) {
     paused: false,
     started: Date.now(),
     private: Boolean(isPrivate),
+    partition: isPrivate ? partition : '',
   };
   items.set(id, { item, info });
   events.emit('started', info);
@@ -137,19 +138,22 @@ function action(id, what) {
   return true;
 }
 
-function clearFinished() {
-  for (const [id, d] of items) if (!d.item) items.delete(id);
+// Liste leeren – jeweils nur die Einträge, die das Fenster auch sieht.
+function clearFinished(includePrivate = false) {
+  for (const [id, d] of items) if (!d.item && (includePrivate || !d.info.private)) items.delete(id);
   persist();
   emit();
 }
 
-function cancelPrivate() {
+// Privates Fenster geschlossen: nur dessen eigene Downloads abbrechen und vergessen.
+function cancelPrivate(partition) {
   for (const [id, d] of items) {
-    if (d.info.private) {
+    if (d.info.private && d.info.partition === partition) {
       d.item?.cancel();
       items.delete(id);
     }
   }
+  emit();
 }
 
 module.exports = { events, init, handle, all, summary, action, clearFinished, cancelPrivate };

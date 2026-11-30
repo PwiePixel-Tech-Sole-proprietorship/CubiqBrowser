@@ -69,6 +69,23 @@
       'site.viaVpn': 'Läuft über {server}',
       'site.noVpn': 'Cubiq VPN ist aus – die Seite sieht deine IP',
       'site.settings': 'Datenschutz-Einstellungen',
+      'site.notLoaded': 'Die Seite wurde nicht geladen',
+
+      'leave.question': 'Seite wirklich verlassen?',
+      'leave.detail': 'Eingaben, die du auf dieser Seite gemacht hast, gehen dabei vielleicht verloren.',
+      'leave.leave': 'Verlassen',
+      'leave.stay': 'Bleiben',
+
+      'ext.question': '{host} möchte ein anderes Programm öffnen („{scheme}:“-Link).',
+      'ext.open': 'Öffnen',
+
+      'auth.title': 'Anmeldung erforderlich',
+      'auth.text': '{host} verlangt Benutzername und Passwort.',
+      'auth.proxy': 'Der Proxy {host} verlangt Benutzername und Passwort.',
+      'auth.user': 'Benutzername',
+      'auth.pass': 'Passwort',
+      'auth.ok': 'Anmelden',
+      'auth.cancel': 'Abbrechen',
 
       'shield.forSite': 'Shield auf dieser Seite',
       'shield.blockedHere': 'Tracker und Werbung auf dieser Seite geblockt',
@@ -205,6 +222,23 @@
       'site.viaVpn': 'Routed through {server}',
       'site.noVpn': 'Cubiq VPN is off – the site sees your IP',
       'site.settings': 'Privacy settings',
+      'site.notLoaded': 'The page was not loaded',
+
+      'leave.question': 'Leave this page?',
+      'leave.detail': 'Anything you entered on this page may be lost.',
+      'leave.leave': 'Leave',
+      'leave.stay': 'Stay',
+
+      'ext.question': '{host} wants to open another app (“{scheme}:” link).',
+      'ext.open': 'Open',
+
+      'auth.title': 'Sign-in required',
+      'auth.text': '{host} asks for a username and password.',
+      'auth.proxy': 'The proxy {host} asks for a username and password.',
+      'auth.user': 'Username',
+      'auth.pass': 'Password',
+      'auth.ok': 'Sign in',
+      'auth.cancel': 'Cancel',
 
       'shield.forSite': 'Shield on this site',
       'shield.blockedHere': 'trackers and ads blocked on this page',

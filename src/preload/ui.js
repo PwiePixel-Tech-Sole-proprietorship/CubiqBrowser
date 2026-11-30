@@ -6,12 +6,12 @@ const SEND = new Set([
   'tab:new', 'tab:close', 'tab:activate', 'tab:move', 'tab:menu', 'tab:mute', 'nav:go', 'nav:action', 'nav:internal',
   'ui:layout', 'ui:focus-page', 'find:query', 'find:stop', 'zoom', 'bookmark:toggle', 'bookmark:open',
   'bookmark:remove', 'bookmark:move', 'shield:toggle-site', 'window:new', 'window:control', 'app:action',
-  'download:action',
+  'download:action', 'auth:reply',
 ]);
 const INVOKE = new Set(['ui:overlay', 'suggest', 'vpn:toggle', 'vpn:select', 'vpn:check-ip']);
 const EVENTS = new Set([
   'init', 'tab-added', 'tab-update', 'tab-removed', 'tab-active', 'tabs-order', 'settings', 'bookmarks', 'vpn',
-  'downloads', 'download-started', 'focus-omnibox', 'find-open', 'find-next', 'find-result', 'win-state',
+  'downloads', 'download-started', 'focus-omnibox', 'find-open', 'find-next', 'find-result', 'win-state', 'auth-request',
 ]);
 
 contextBridge.exposeInMainWorld('cubiq', {

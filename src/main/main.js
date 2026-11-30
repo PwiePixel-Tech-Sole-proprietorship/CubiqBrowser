@@ -64,7 +64,13 @@ function start() {
     if (authInfo.isProxy && authInfo.host === '127.0.0.1' && Number(authInfo.port) === vpn.port) {
       event.preventDefault();
       callback(vpn.auth.user, vpn.auth.pass);
+      return;
     }
+    // Seite oder Proxy verlangt Benutzername und Passwort: im Fenster des Tabs nachfragen.
+    const entry = webContents && !webContents.isDestroyed() ? win.fromWebContents(webContents) : null;
+    if (!entry || entry.ui || !entry.tab) return; // ohne zugehörigen Tab bricht Electron die Anmeldung ab
+    event.preventDefault();
+    entry.win.askCredentials(authInfo).then((c) => (c ? callback(c.user, c.pass) : callback()));
   });
 
   app.on('web-contents-created', (event, contents) => {
@@ -91,7 +97,8 @@ function start() {
       let found = null;
       win.eachTab((tab) => {
         const wc = tab.view.webContents;
-        if (!found && !wc.isDestroyed() && wc.id === wcId) found = tab.pendingUrl && wc.isLoadingMainFrame() ? tab.pendingUrl : wc.getURL();
+        // pendingUrl zählt nur, solange im Tab noch gar nichts geladen ist.
+        if (!found && !wc.isDestroyed() && wc.id === wcId) found = wc.getURL() || tab.pendingUrl;
       });
       if (found) return found;
       // Popup-Fenster sind keine Tabs – dort die Adresse direkt vom Inhalt nehmen.
@@ -201,25 +208,38 @@ function start() {
     if (process.platform !== 'darwin') app.quit();
   });
 
-  let cleaned = false;
+  // „Beim Beenden alles löschen“: erst alle Fenster schließen (sonst schreiben offene Seiten gleich wieder Cookies),
+  // dann löschen, dann wirklich beenden.
+  let quitState = 'idle'; // idle | cleaning | done
   app.on('before-quit', (event) => {
+    if (quitState === 'done') return;
+    if (quitState === 'cleaning') return event.preventDefault();
     sessionRestore.saveNow();
-    if (cleaned) return;
     const s = data.getSettings();
-    if (s && s.clearOnExit) {
-      event.preventDefault();
-      cleaned = true;
-      sessions
-        .clearBrowsingData({ history: true, cookies: true, cache: true })
-        .catch(() => {})
-        .finally(() => {
-          store.flush();
-          store.remove('session');
-          app.quit();
-        });
+    if (!s || !s.clearOnExit) {
+      quitState = 'done';
       return;
     }
-    cleaned = true;
+    event.preventDefault();
+    quitState = 'cleaning';
+    const gone = [];
+    for (const w of [...win.windows]) {
+      for (const tab of w.tabs) {
+        const wc = tab.view.webContents;
+        if (!wc.isDestroyed()) gone.push(new Promise((resolve) => wc.once('destroyed', resolve)));
+      }
+      if (!w.win.isDestroyed()) w.win.destroy();
+    }
+    Promise.race([Promise.all(gone), new Promise((resolve) => setTimeout(resolve, 3000))])
+      .then(() => sessions.clearBrowsingData({ history: true, cookies: true, cache: true }))
+      .catch(() => {})
+      .finally(() => {
+        downloads.clearFinished(true);
+        store.flush();
+        store.remove('session');
+        quitState = 'done';
+        app.quit();
+      });
   });
 
   app.on('will-quit', () => {

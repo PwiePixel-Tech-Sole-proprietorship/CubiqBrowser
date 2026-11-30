@@ -2,6 +2,8 @@
 # cloudflared erreicht den VPN-Server dann unter http://cubiq-vpn:8080. Das Standard-Netz bleibt für den Weg ins Internet.
 services:
   cubiq-vpn:
+    environment:
+      CLIENT_IP_HEADER: cf-connecting-ip # der Tunnel nennt die Adresse des Browsers in dieser Kopfzeile
     networks:
       default: {}
       tunnel:

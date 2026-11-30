@@ -7,10 +7,10 @@ module.exports = [
   // Google Werbung & Analyse
   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com',
   'googletagmanager.com', 'googletagservices.com', 'adservice.google.com', 'adservice.google.de',
-  'pagead2.googlesyndication.com', 'imasdk.googleapis.com', 'app-measurement.com', 'googleoptimize.com',
+  'pagead2.googlesyndication.com', 'app-measurement.com', 'googleoptimize.com',
   'admob.com', 'adsense.com',
   // Meta / Facebook
-  'connect.facebook.net', 'pixel.facebook.com', 'an.facebook.com', 'graph.instagram.com',
+  'pixel.facebook.com', 'an.facebook.com', 
   // Microsoft
   'bat.bing.com', 'clarity.ms', 'c.bing.com', 'ads.microsoft.com', 'adnxs.com', 'adnxs-simple.com',
   // Amazon

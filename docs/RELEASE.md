@@ -67,8 +67,10 @@ Vorschau der Notizen am eigenen Rechner: `node scripts/release-notes.js`
 
 ## Wenn etwas nicht klappt
 
-- **Der Lauf ist rot.** Unter Actions den Lauf öffnen – die Fehlermeldung steht oben in der Zusammenfassung. Nach
-  dem Beheben **Re-run failed jobs** wählen oder Variante 1 mit leerem Feld starten.
+- **Der Lauf ist rot.** Unter Actions den Lauf öffnen – die Fehlermeldung steht oben in der Zusammenfassung.
+  War es nur vorübergehend (Netz, Download), **Re-run failed jobs** wählen. Hast du den Fehler mit einem neuen
+  Commit behoben, zeigt der Tag noch auf den alten Stand: entweder eine neue Versionsnummer nehmen oder den Tag
+  löschen (`git push origin :refs/tags/v1.2.3`) und Variante 1 mit leerem Feld starten.
 - **Die Prüfung schlägt fehl.** Vor jedem Bau läuft `npm run check` (Syntax, Verweise, Texte auf Deutsch und
   Englisch, Symbole, verbotene Wörter, Versionsnummer). Am eigenen Rechner zeigt derselbe Befehl dieselben Fehler.
 - **Nur der Linux-Bau scheitert.** Das Release erscheint trotzdem mit den Windows-Programmen. **Re-run failed jobs**

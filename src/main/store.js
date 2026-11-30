@@ -15,7 +15,10 @@ function load(name, fallback) {
   try {
     const raw = fs.readFileSync(file(name), 'utf8');
     const data = JSON.parse(raw);
-    if (fallback && typeof fallback === 'object' && !Array.isArray(fallback)) {
+    // Gültiges JSON vom falschen Typ (beschädigte oder fremde Datei) zählt wie „nicht vorhanden“.
+    if (Array.isArray(fallback)) return Array.isArray(data) ? data : structuredClone(fallback);
+    if (fallback && typeof fallback === 'object') {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return structuredClone(fallback);
       return { ...structuredClone(fallback), ...data };
     }
     return data;

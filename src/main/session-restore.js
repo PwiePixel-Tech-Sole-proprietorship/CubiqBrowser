@@ -53,7 +53,11 @@ function saveNow() {
 
 function load() {
   const list = store.load('session', []);
-  return Array.isArray(list) ? list.filter((s) => s && Array.isArray(s.tabs) && s.tabs.length) : [];
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((s) => s && typeof s === 'object' && Array.isArray(s.tabs))
+    .map((s) => ({ ...s, tabs: s.tabs.filter((u) => typeof u === 'string' && /^(https?|cubiq):/i.test(u)).slice(0, 200), active: Number(s.active) || 0 }))
+    .filter((s) => s.tabs.length);
 }
 
 module.exports = { schedule, windowClosing, unfreeze, saveNow, load };

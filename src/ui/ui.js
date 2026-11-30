@@ -289,9 +289,10 @@ address.addEventListener('input', () => {
 address.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    const chosen = state.sel >= 0 ? state.suggestions[state.sel] : null;
+    // Eine markierte Zeile zählt nur, solange die Liste offen ist.
+    const chosen = state.panel === 'suggest' && state.sel >= 0 ? state.suggestions[state.sel] : null;
     const value = chosen ? chosen.value : address.value;
-    go(value, e.altKey || (e.ctrlKey && e.shiftKey));
+    go(value, e.altKey || (e.ctrlKey && e.shiftKey), Boolean(chosen && chosen.search));
   } else if (e.key === 'Escape') {
     const tab = activeTab();
     address.value = tab?.displayUrl || '';
@@ -308,12 +309,13 @@ address.addEventListener('keydown', (e) => {
   }
 });
 
-function go(value, newTab = false) {
+// search = true: ausdrücklich suchen (auch wenn der Begriff wie eine Adresse aussieht, z. B. „node.js“).
+function go(value, newTab = false, search = false) {
   if (!value.trim()) return;
   if (state.panel) closePanel();
   state.editing = false;
   address.blur();
-  cubiq.send('nav:go', value, newTab);
+  cubiq.send('nav:go', value, newTab, search);
 }
 
 function looksLikeUrl(text) {
@@ -361,8 +363,7 @@ $('#suggest').addEventListener('mousedown', (e) => {
   e.preventDefault();
   const s = state.suggestions[Number(row.dataset.i)];
   if (!s) return;
-  if (s.search) go(`${s.value.includes('.') && !/\s/.test(s.value) ? s.value + ' ' : s.value}`, e.button === 1);
-  else go(s.value, e.button === 1);
+  go(s.value, e.button === 1, Boolean(s.search));
 });
 
 // ---------------------------------------------------------------- Menüs über dem Tab
@@ -385,7 +386,10 @@ async function openPanel(name) {
 
 async function closePanel() {
   if (!state.panel) return;
+  if (state.panel === 'auth') answerAuth(null);
   state.panel = null;
+  state.sel = -1;
+  state.suggestions = [];
   for (const p of document.querySelectorAll('.panel')) p.hidden = true;
   $('#overlay').hidden = true;
   await cubiq.invoke('ui:overlay', false).catch(() => {});
@@ -494,7 +498,9 @@ function renderSite() {
       ? `<div class="site-line good">${icon('lock')}<span>${esc(t('site.secure'))}</span></div>`
       : tab.secure === 'internal'
         ? `<div class="site-line good">${icon('cube')}<span>${esc(t('site.internal'))}</span></div>`
-        : `<div class="site-line bad">${icon('warn')}<span>${esc(t('site.notSecure'))}</span></div>`;
+        : tab.error
+          ? `<div class="site-line">${icon('info')}<span>${esc(t('site.notLoaded'))}</span></div>`
+          : `<div class="site-line bad">${icon('warn')}<span>${esc(t('site.notSecure'))}</span></div>`;
   const vpnLine =
     state.vpn.state === 'connected'
       ? `<div class="site-line good">${icon('vpn')}<span>${esc(t('site.viaVpn', { server: state.vpn.server?.name || 'Cubiq VPN' }))}</span></div>`
@@ -668,6 +674,57 @@ $('#panel-downloads').addEventListener('click', (e) => {
   if (action !== 'cancel') closePanel();
 });
 
+// ---------------------------------------------------------------- Anmeldung (Seite oder Proxy verlangt Zugangsdaten)
+
+const authQueue = [];
+let authCurrent = null;
+
+function answerAuth(credentials) {
+  if (!authCurrent) return;
+  const id = authCurrent.id;
+  authCurrent = null;
+  if (credentials) cubiq.send('auth:reply', id, credentials.user, credentials.pass);
+  else cubiq.send('auth:reply', id, null, null);
+  setTimeout(nextAuth, 50);
+}
+
+async function nextAuth() {
+  if (authCurrent || !authQueue.length) return;
+  if (state.panel) await closePanel();
+  authCurrent = authQueue.shift();
+  const el = $('#panel-auth');
+  el.innerHTML = `
+    <div class="panel-head">${icon('lock')}<div><strong>${esc(t('auth.title'))}</strong><small>${esc(t(authCurrent.isProxy ? 'auth.proxy' : 'auth.text', { host: authCurrent.host }))}</small></div></div>
+    <form id="auth-form" class="auth-form">
+      <input class="input" id="auth-user" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(t('auth.user'))}">
+      <input class="input" id="auth-pass" type="password" autocomplete="off" placeholder="${esc(t('auth.pass'))}">
+      <div class="auth-actions"><button type="button" class="btn" id="auth-cancel">${esc(t('auth.cancel'))}</button><button type="submit" class="btn btn-primary">${esc(t('auth.ok'))}</button></div>
+    </form>`;
+  const r = omnibox.getBoundingClientRect();
+  el.style.left = `${Math.max(8, r.left)}px`;
+  el.style.right = 'auto';
+  el.style.top = `${r.bottom + 8}px`;
+  await openPanel('auth');
+  $('#auth-user')?.focus();
+}
+
+$('#panel-auth').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const credentials = { user: $('#auth-user').value, pass: $('#auth-pass').value };
+  const current = authCurrent;
+  authCurrent = null; // closePanel soll nicht „abgebrochen“ melden
+  closePanel();
+  authCurrent = current;
+  answerAuth(credentials);
+});
+$('#panel-auth').addEventListener('click', (e) => {
+  if (e.target.closest('#auth-cancel')) closePanel();
+});
+cubiq.on('auth-request', (request) => {
+  authQueue.push(request);
+  nextAuth();
+});
+
 // ---------------------------------------------------------------- Lesezeichenleiste
 
 function renderBookmarksBar() {
@@ -765,6 +822,7 @@ cubiq.on('tab-update', (tab) => {
   if (tab.id === state.activeId) {
     renderToolbar();
     if (state.panel === 'site') renderSite();
+    if (state.panel === 'menu') $('#panel-menu .zoom-value').textContent = `${Math.round((tab.zoom || 1) * 100)} %`;
   }
 });
 cubiq.on('tab-removed', (id) => {
@@ -779,6 +837,8 @@ cubiq.on('tab-active', (id) => {
   state.editing = false;
   for (const tab of state.tabs.values()) renderTab(tab);
   renderToolbar();
+  // Hat die Adressleiste den Fokus behalten (z. B. Strg+T aus der Adressleiste), gilt sie weiter als „in Arbeit“.
+  state.editing = document.activeElement === address && document.hasFocus();
   if (!$('#findbar').hidden) closeFind();
   tabsEl.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 });
@@ -819,6 +879,9 @@ cubiq.on('focus-omnibox', () => {
   if (state.panel && state.panel !== 'suggest') closePanel();
   address.focus();
   address.select();
+  // focus() löst kein Ereignis aus, wenn die Leiste den Fokus schon hat – Zustand deshalb hier setzen.
+  state.editing = true;
+  omnibox.classList.add('focused');
 });
 cubiq.on('find-open', openFind);
 cubiq.on('find-next', (o) => {

@@ -910,3 +910,22 @@ body.maximized .window-controls .restore {
 .panel-menu {
   width: 290px;
 }
+
+/* Anmeldung (Seite oder Proxy verlangt Zugangsdaten) */
+.panel-auth {
+  width: 340px;
+}
+.panel-auth .panel-head .icon {
+  color: var(--color-primary-300);
+}
+.auth-form {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.auth-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}

@@ -1,7 +1,7 @@
 {
   "name": "cubiq-browser",
   "productName": "Cubiq Browser",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "description": "Cubiq Browser – einfach, schnell, privat. Mit Tracker-Schutz und eingebautem Cubiq VPN.",
   "author": {
     "name": "PwiePixel",
@@ -40,11 +40,17 @@
     "protocols": [
       {
         "name": "Web",
-        "schemes": ["http", "https"]
+        "schemes": [
+          "http",
+          "https"
+        ]
       }
     ],
     "win": {
-      "target": ["nsis", "portable"],
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "build/icon.png"
     },
     "nsis": {
@@ -57,14 +63,23 @@
       "artifactName": "CubiqBrowser-Portable-${version}.${ext}"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Network",
       "icon": "build/icon.png",
       "maintainer": "PwiePixel <github@pixelcst.tech>",
-      "mimeTypes": ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"]
+      "mimeTypes": [
+        "x-scheme-handler/http",
+        "x-scheme-handler/https",
+        "text/html"
+      ]
     },
     "mac": {
-      "target": ["dmg"],
+      "target": [
+        "dmg"
+      ],
       "category": "public.app-category.productivity",
       "icon": "build/icon.png"
     }

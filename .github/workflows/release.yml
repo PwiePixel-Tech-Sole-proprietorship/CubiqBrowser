@@ -201,6 +201,10 @@ jobs:
                   stop "Den Tag $TAG gibt es schon, in package.json steht dort aber „$AT_TAG“."
                 fi
                 echo "Der Tag $TAG ist vorhanden – das fehlende Release wird nachgeholt."
+                if [ "$SHA" != "$HEAD_SHA" ]; then
+                  # Gebaut wird der Stand des Tags, nicht der von main – spätere Korrekturen sind darin nicht enthalten.
+                  echo "::warning::Der Tag $TAG zeigt auf einen älteren Stand als main. Gebaut wird der Stand des Tags. Sollen neuere Commits ins Release: Tag löschen (git push origin :refs/tags/$TAG) und erneut starten – oder eine neue Versionsnummer nehmen."
+                fi
               else
                 if [ "$PKG_VERSION" != "$VERSION" ]; then
                   npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts > /dev/null

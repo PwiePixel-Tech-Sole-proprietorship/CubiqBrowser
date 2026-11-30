@@ -13,6 +13,7 @@ const events = new EventEmitter();
 const builtinSet = new Set(builtin);
 let listSet = new Set();
 const blockedPerTab = new Map(); // webContentsId -> Anzahl
+const methodPerTab = new Map(); // webContentsId -> Methode der zuletzt geladenen Hauptseite (GET/POST)
 const upgradedPerTab = new Map(); // webContentsId -> Host, der auf HTTPS umgestellt wurde
 
 // Wird von tabs.js gesetzt: liefert die Adresse der Hauptseite eines Tabs.
@@ -56,6 +57,19 @@ function isListed(host) {
   return false;
 }
 
+// Rechner, die neben Tracking auch echte Funktionen liefern: dort nur die Tracking-Pfade blocken.
+const PATH_RULES = { 'connect.facebook.net': /\/(fbevents|signals)\b/ };
+
+function pathListed(host, url) {
+  const rule = PATH_RULES[host];
+  if (!rule) return false;
+  try {
+    return rule.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 function isLocalHost(host) {
   return (
     host === 'localhost' ||
@@ -83,15 +97,35 @@ function isPrivateHost(host) {
   );
 }
 
+// Ausnahmen aus privaten Fenstern gelten nur bis zum Beenden und stehen in keiner Datei.
+const tempShieldOff = new Set();
+const tempHttp = new Set();
+
 function shieldActiveFor(topHost) {
   const s = data.getSettings();
   if (!s.shield) return false;
   const site = siteOf(topHost);
-  return !s.shieldExceptions.includes(site);
+  return !s.shieldExceptions.includes(site) && !tempShieldOff.has(site);
+}
+
+function httpAllowed(host) {
+  return data.getSettings().httpExceptions.includes(host) || tempHttp.has(host);
+}
+
+// Adresse der Hauptseite, zu der eine Anfrage gehört: zuerst der anfragende Rahmen selbst (stimmt auch mitten in
+// einem Seitenwechsel), sonst die Adresse des Tabs.
+function topUrlFor(details) {
+  try {
+    const top = details.frame && details.frame.top;
+    if (top && top.url && top.url !== 'about:blank') return top.url;
+  } catch {
+    /* Rahmen ist schon weg */
+  }
+  return details.webContentsId != null ? topUrlOf(details.webContentsId) : null;
 }
 
 function context(details) {
-  const top = details.webContentsId != null ? topUrlOf(details.webContentsId) : null;
+  const top = topUrlFor(details);
   const topHost = top ? hostOf(top) : '';
   const reqHost = hostOf(details.url);
   const thirdParty = Boolean(topHost && reqHost && siteOf(topHost) !== siteOf(reqHost));
@@ -111,14 +145,16 @@ function attach(session) {
 
     // Interne Dateien (cubiq://) gibt es nur für interne Seiten – Webseiten können sie weder laden noch einbetten.
     if (url.startsWith('cubiq:') && details.resourceType !== 'mainFrame') {
-      const top = details.webContentsId != null ? topUrlOf(details.webContentsId) : null;
+      const top = topUrlFor(details);
       if (!top || !top.startsWith('cubiq:')) return callback({ cancel: true });
     }
+
+    if (details.resourceType === 'mainFrame' && details.webContentsId != null) methodPerTab.set(details.webContentsId, details.method);
 
     // HTTPS-Only: Hauptseiten über http:// werden auf https:// umgestellt.
     if (details.resourceType === 'mainFrame' && url.startsWith('http://') && s.httpsOnly) {
       const host = hostOf(url);
-      if (host && !isLocalHost(host) && !s.httpExceptions.includes(host)) {
+      if (host && !isLocalHost(host) && !httpAllowed(host)) {
         if (details.webContentsId != null) upgradedPerTab.set(details.webContentsId, host);
         return callback({ redirectURL: 'https://' + url.slice('http://'.length) });
       }
@@ -126,7 +162,7 @@ function attach(session) {
 
     if (details.resourceType !== 'mainFrame' && /^(https?|wss?):/.test(url)) {
       const { topHost, reqHost, thirdParty } = context(details);
-      if (thirdParty && shieldActiveFor(topHost) && isListed(reqHost)) {
+      if (thirdParty && shieldActiveFor(topHost) && (isListed(reqHost) || pathListed(reqHost, url))) {
         if (details.webContentsId != null) onBlocked(details.webContentsId);
         return callback({ cancel: true });
       }
@@ -225,6 +261,7 @@ function blockedIn(wcId) {
 }
 
 function forgetTab(wcId) {
+  methodPerTab.delete(wcId);
   blockedPerTab.delete(wcId);
   upgradedPerTab.delete(wcId);
 }
@@ -237,8 +274,13 @@ function upgradedHost(wcId) {
   return upgradedPerTab.get(wcId) || null;
 }
 
-function toggleSite(host) {
+function toggleSite(host, temporary = false) {
   const site = siteOf(host);
+  if (temporary) {
+    if (!tempShieldOff.delete(site)) tempShieldOff.add(site);
+    events.emit('exceptions');
+    return !tempShieldOff.has(site);
+  }
   const list = data.getSettings().shieldExceptions.slice();
   const i = list.indexOf(site);
   if (i >= 0) list.splice(i, 1);
@@ -247,10 +289,18 @@ function toggleSite(host) {
   return !list.includes(site);
 }
 
-function allowHttp(host) {
+function allowHttp(host, temporary = false) {
+  if (temporary) {
+    tempHttp.add(host);
+    return;
+  }
   const list = data.getSettings().httpExceptions.slice();
   if (!list.includes(host)) list.push(host);
   data.setSetting('httpExceptions', list);
+}
+
+function mainMethod(wcId) {
+  return methodPerTab.get(wcId) || 'GET';
 }
 
 module.exports = {
@@ -260,6 +310,8 @@ module.exports = {
   siteOf,
   hostOf,
   isLocalHost,
+  httpAllowed,
+  mainMethod,
   isPrivateHost,
   shieldActiveFor,
   loadList,

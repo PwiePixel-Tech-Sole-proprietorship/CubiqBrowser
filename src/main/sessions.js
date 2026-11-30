@@ -128,6 +128,22 @@ function permissionKeys(partition, origin, permission, mediaTypes) {
 function setupPermissions(ses, partition) {
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (ALWAYS.has(permission)) return callback(true);
+    // Link auf ein anderes Programm (mailto:, tel:, Videokonferenz …): jedes Mal nachfragen, nie merken.
+    if (permission === 'openExternal') {
+      const from = httpOrigin(details.requestingUrl) || httpOrigin(wc.getURL());
+      const scheme = String(details.externalURL || '').split(':')[0].toLowerCase().replace(/[^a-z0-9+.-]/g, '').slice(0, 30);
+      if (!from || !scheme || details.isMainFrame === false) return callback(false);
+      const owner = BrowserWindow.fromWebContents(wc) || BrowserWindow.getFocusedWindow();
+      const { response } = await dialog.showMessageBox(owner, {
+        type: 'question',
+        buttons: [t('ext.open'), t('perm.deny')],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Cubiq Browser',
+        message: t('ext.question', { host: from.replace(/^https?:\/\//, ''), scheme }),
+      });
+      return callback(response === 0);
+    }
     if (!ASK.has(permission)) return callback(false);
     // Fragt ein eingebetteter Rahmen ohne eigene Adresse (srcdoc, about:blank, data:), zählt die Seite im Tab –
     // sie wird angezeigt und gemerkt. Interne Seiten und alles ohne http(s)-Adresse bekommen nichts.
@@ -287,7 +303,11 @@ function configure(ses, partition) {
   ses.protocol.handle('cubiq', handleInternal);
   shield.attach(ses);
   setupPermissions(ses, partition);
-  ses.on('will-download', (event, item, wc) => downloads.handle(item, wc, partition.startsWith('persist:') === false));
+  ses.on('will-download', (event, item, wc) => {
+    downloads.handle(item, wc, partition.startsWith('persist:') === false, partition);
+    // Ging für den Download eigens ein Tab auf, bleibt er leer zurück – wieder schließen.
+    setTimeout(() => require('./window').closeBlankTab(wc), 300);
+  });
   ses.setSpellCheckerLanguages(data.getSettings().language === 'en' ? ['en-US'] : ['de-DE', 'en-US']);
   proxyApplied.set(
     ses,
@@ -374,6 +394,8 @@ async function clearBrowsingData({ history = false, cookies = false, cache = fal
     await ses.clearStorageData({
       storages: ['cookies', 'localstorage', 'indexdb', 'websql', 'serviceworkers', 'cachestorage', 'filesystem', 'shadercache'],
     });
+    // Leert auch Chromiums eigene Liste der Seiten mit gespeicherten Daten.
+    if (typeof ses.clearData === 'function') await ses.clearData({ dataTypes: ['cookies'] }).catch(() => {});
     forgetPermissions();
   }
   if (cache) {
