@@ -315,12 +315,16 @@ const internalApi = {
   'addons.openOptions': (w, id) => addons.openPage(String(id), 'options', w.win),
   // ---- Passwörter
   'passwords.state': () => ({
-    available: passwords.available(),
-    protection: passwords.protection(),
-    count: passwords.count(),
+    ...passwords.state(),
     saveEnabled: data.getSettings().passwordSave,
     autofillEnabled: data.getSettings().passwordAutofill,
   }),
+  // Hauptpasswort: entsperren, sperren, setzen/ändern, entfernen, Tresor zurücksetzen (alles löschen)
+  'passwords.unlock': (w, password) => passwords.unlock(String(password || '')),
+  'passwords.lock': () => passwords.lock(),
+  'passwords.setMaster': (w, next, current) => passwords.setMaster(next, current),
+  'passwords.removeMaster': (w, current) => passwords.removeMaster(current),
+  'passwords.reset': () => passwords.reset(),
   'passwords.list': () => passwords.list(),
   'passwords.reveal': (w, id) => passwords.reveal(String(id)),
   'passwords.copy': (w, id) => passwords.copy(String(id)),
@@ -439,7 +443,8 @@ function registerPasswordChannels() {
     const username = String(login?.username || '').slice(0, 300);
     const password = String(login?.password || '');
     if (!password || password.length > 2000 || passwords.isNever(ctx.origin)) return;
-    const kind = passwords.compare(ctx.origin, username, password);
+    // Bei gesperrtem Tresor lässt sich nicht vergleichen – dann wird wie bei einem neuen Eintrag gefragt.
+    const kind = passwords.isLocked() ? 'new' : passwords.compare(ctx.origin, username, password);
     if (kind === 'same') return passwords.touch(ctx.origin, username);
     // Gleiche Rückfrage nicht doppelt zeigen.
     for (const p of pendingLogins.values()) if (p.origin === ctx.origin && p.username === username && p.password === password) return;
@@ -483,8 +488,10 @@ function register() {
   on('addon:open', (w, id, kind) => addons.openPage(String(id), kind === 'options' ? 'options' : 'popup', w.win));
   on('pw:answer', (w, id, answer) => {
     const pending = pendingLogins.get(Number(id));
-    pendingLogins.delete(Number(id));
     if (!pending) return;
+    // Gesperrter Tresor: Die Oberfläche fragt erst das Hauptpasswort ab und schickt die Antwort dann noch einmal.
+    if (answer === 'save' && passwords.isLocked()) return;
+    pendingLogins.delete(Number(id));
     try {
       if (answer === 'save') passwords.save(pending);
       else if (answer === 'never') passwords.neverAdd(pending.origin);
@@ -492,6 +499,41 @@ function register() {
       console.error('[passwords]', err.message);
     }
   });
+
+  // Schlüssel-Symbol in der Adressleiste: Was gibt es im Tresor für die Seite im aktiven Tab?
+  const activeOrigin = (w) => {
+    const tab = w.activeTab();
+    const wc = tab && tab.view.webContents;
+    return wc && !wc.isDestroyed() && !tab.errorUrl ? passwords.originOf(wc.getURL()) : '';
+  };
+  handle('pw:site', (w) => {
+    const origin = activeOrigin(w);
+    return { origin, host: origin.replace(/^https?:\/\//, ''), ...passwords.siteInfo(origin) };
+  });
+  handle('pw:unlock', (w, password) => passwords.unlock(String(password || '')));
+  on('pw:lock', () => passwords.lock());
+  // Ausfüllen auf Wunsch: Die Anmeldedaten gehen nur an den Tab, dessen Seite zum Eintrag gehört.
+  on('pw:fill', (w, id) => {
+    const tab = w.activeTab();
+    const origin = activeOrigin(w);
+    const login = origin && passwords.loginsFor(origin).find((l) => l.id === String(id));
+    if (!tab || !login) return;
+    tab.view.webContents.send('pw:fill-now', { username: login.username, password: login.password });
+    tab.view.webContents.focus();
+  });
+  on('pw:copy', (w, id, kind) => {
+    const origin = activeOrigin(w);
+    if (!origin || !passwords.siteInfo(origin).logins.some((l) => l.id === String(id))) return;
+    if (kind === 'totp') {
+      const now = passwords.totpCode(String(id));
+      if (now) require('electron').clipboard.writeText(now.code);
+    } else {
+      passwords.copy(String(id));
+    }
+  });
+
+  // Übersetzen: lädt die Seite über Google Übersetzer bzw. wieder das Original.
+  on('translate', (w, lang) => w.translate(lang ? String(lang) : ''));
   on('auth:reply', (w, id, user, pass) => w.answerCredentials(Number(id), user == null ? null : { user: String(user), pass: String(pass || '') }));
   on('nav:action', (w, action) => w.nav(action));
   on('nav:internal', (w, page, section) => INTERNAL_PAGES.includes(page) && w.openInternal(page, String(section || '')));

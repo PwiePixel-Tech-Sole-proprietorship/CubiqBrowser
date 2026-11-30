@@ -11,6 +11,7 @@ const state = {
   settings: {},
   bookmarks: [],
   addons: [],
+  vault: { locked: false, hasMaster: false },
   vpn: { state: 'off' },
   downloads: { active: 0, progress: 0, items: [] },
   isPrivate: params.get('private') === '1',
@@ -233,6 +234,15 @@ function renderToolbar() {
   shieldBtn.classList.toggle('off', !tab.shieldActive);
   shieldBtn.querySelector('use').setAttribute('href', tab.shieldActive ? '#i-shieldCheck' : '#i-shieldOff');
   $('#shield-count').textContent = tab.shieldActive && tab.blocked ? String(tab.blocked) : '';
+
+  // Schlüssel: sichtbar, wenn es für die Seite etwas im Tresor gibt. Übersetzen: auf jeder öffentlichen Webseite.
+  const keyBtn = $('#key-button');
+  keyBtn.hidden = !(web && tab.pwCount > 0);
+  keyBtn.classList.toggle('on', !state.vault.locked);
+  keyBtn.classList.toggle('locked', Boolean(state.vault.locked));
+  const trBtn = $('#translate-button');
+  trBtn.hidden = !tab.canTranslate;
+  trBtn.classList.toggle('on', Boolean(tab.translated));
 
   const star = $('#star');
   star.hidden = !web;
@@ -733,6 +743,135 @@ cubiq.on('auth-request', (request) => {
   nextAuth();
 });
 
+// ---------------------------------------------------------------- Schlüssel: Passwörter für diese Seite
+
+let keyAfterUnlock = null; // was nach dem Entsperren geschehen soll (z. B. ein wartendes „Speichern“)
+
+function keyPlace() {
+  const el = $('#panel-key');
+  const anchor = $('#key-button').hidden ? omnibox : $('#key-button');
+  const r = anchor.getBoundingClientRect();
+  el.style.top = `${omnibox.getBoundingClientRect().bottom + 8}px`;
+  el.style.left = 'auto';
+  el.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+}
+
+async function renderKey(error = '') {
+  const el = $('#panel-key');
+  const info = await cubiq.invoke('pw:site').catch(() => null);
+  if (!info) return;
+  state.vault = { locked: info.locked, hasMaster: info.hasMaster };
+  if (info.locked) {
+    el.innerHTML = `
+      <div class="panel-head">${icon('lock')}<div><strong>${esc(t('key.lockedTitle'))}</strong></div></div>
+      <p class="key-text">${esc(t('key.lockedText'))}</p>
+      <form class="key-form" id="key-form">
+        <input class="input" id="key-master" type="password" autocomplete="off" placeholder="${esc(t('key.master'))}">
+        ${error ? `<span class="key-error">${esc(error)}</span>` : ''}
+        <button type="submit" class="btn btn-primary">${esc(t('key.unlock'))}</button>
+      </form>`;
+    keyPlace();
+    setTimeout(() => $('#key-master')?.focus(), 30);
+    return;
+  }
+  const rows = info.logins
+    .map((l) => `<div class="key-row" data-id="${esc(l.id)}">${icon('user', 'icon-sm')}<span class="key-user">${esc(l.username || t('key.noUser'))}</span>
+        ${l.hasPassword ? `<button class="btn btn-sm btn-primary" data-key="fill">${esc(t('key.fill'))}</button><button class="btn-icon" data-key="password" title="${esc(t('key.copyPw'))}">${icon('copy', 'icon-sm')}</button>` : ''}
+        ${l.hasTotp ? `<button class="btn-icon" data-key="totp" title="${esc(t('key.copyCode'))}">${icon('shieldCheck', 'icon-sm')}</button>` : ''}
+      </div>`)
+    .join('');
+  el.innerHTML = `
+    <div class="panel-head">${icon('key')}<div><strong>${esc(t('key.title'))}</strong><small>${esc(info.host)}</small></div></div>
+    ${rows || `<p class="key-text">${esc(t('key.none', { host: info.host }))}</p>`}
+    <div class="menu-sep"></div>
+    <button class="menu-item" data-action="all">${icon('key')}<span>${esc(t('key.all'))}</span></button>
+    ${info.hasMaster ? `<button class="menu-item" data-action="lock">${icon('lock')}<span>${esc(t('key.lock'))}</span></button>` : ''}`;
+  keyPlace();
+}
+
+async function openKey() {
+  if (state.panel === 'key') return closePanel();
+  await renderKey();
+  openPanel('key');
+}
+
+$('#key-button').addEventListener('click', openKey);
+$('#panel-key').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const res = await cubiq.invoke('pw:unlock', $('#key-master').value).catch(() => ({ ok: false, error: 'wrong' }));
+  if (!res.ok) return renderKey(res.error === 'locked' ? t('key.wait', { seconds: res.retryInSeconds || 30 }) : t('key.wrong'));
+  state.vault.locked = false;
+  renderToolbar();
+  const next = keyAfterUnlock;
+  keyAfterUnlock = null;
+  if (next) {
+    closePanel();
+    next();
+  } else {
+    renderKey();
+  }
+});
+$('#panel-key').addEventListener('click', (e) => {
+  const action = e.target.closest('[data-action]')?.dataset.action;
+  if (action === 'all') {
+    closePanel();
+    cubiq.send('nav:internal', 'passwords');
+    return;
+  }
+  if (action === 'lock') {
+    cubiq.send('pw:lock');
+    closePanel();
+    return;
+  }
+  const btn = e.target.closest('[data-key]');
+  const row = e.target.closest('.key-row');
+  if (!btn || !row) return;
+  if (btn.dataset.key === 'fill') {
+    closePanel();
+    cubiq.send('pw:fill', row.dataset.id);
+  } else {
+    cubiq.send('pw:copy', row.dataset.id, btn.dataset.key);
+    btn.title = t('key.copied');
+    btn.classList.add('on');
+  }
+});
+cubiq.on('pw-state', (v) => {
+  state.vault = { locked: Boolean(v.locked), hasMaster: Boolean(v.hasMaster) };
+  renderToolbar();
+  if (state.panel === 'key') renderKey();
+});
+
+// ---------------------------------------------------------------- Übersetzen
+
+const TR_LANGS = [
+  ['de', 'Deutsch'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano'], ['nl', 'Nederlands'],
+  ['pl', 'Polski'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['uk', 'Українська'], ['pt', 'Português'], ['ar', 'العربية'],
+  ['zh-CN', '中文'], ['ja', '日本語'],
+];
+
+function renderTranslate() {
+  const el = $('#panel-translate');
+  const tab = activeTab();
+  if (!tab) return;
+  const current = tab.translated ? tab.translateLang : '';
+  const name = (TR_LANGS.find((l) => l[0] === current) || [])[1] || current;
+  el.innerHTML = `
+    <div class="panel-head">${icon('translate')}<div><strong>${esc(t('tr.title'))}</strong>${current ? `<small>${esc(t('tr.active', { lang: name }))}</small>` : ''}</div></div>
+    ${current ? `<button class="menu-item" data-lang="">${icon('back')}<span>${esc(t('tr.original'))}</span></button><div class="menu-sep"></div>` : ''}
+    <div class="tr-label">${esc(t('tr.to'))}</div>
+    <div class="tr-langs">${TR_LANGS.map(([code, label]) => `<button class="menu-item ${code === current ? 'sel' : ''}" data-lang="${esc(code)}"><span>${esc(label)}</span></button>`).join('')}</div>
+    <p class="tr-note">${esc(t('tr.note'))}</p>`;
+  placeUnder(el, $('#translate-button'));
+}
+
+$('#translate-button').addEventListener('click', () => togglePanel('translate', renderTranslate));
+$('#panel-translate').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-lang]');
+  if (!btn) return;
+  closePanel();
+  cubiq.send('translate', btn.dataset.lang);
+});
+
 // ---------------------------------------------------------------- Add-ons
 
 function renderAddonsButton() {
@@ -797,7 +936,17 @@ function answerPw(answer) {
   showPw();
 }
 
-$('#pw-yes').addEventListener('click', () => answerPw('save'));
+$('#pw-yes').addEventListener('click', async () => {
+  // Gesperrter Tresor: erst das Hauptpasswort abfragen, dann speichern.
+  const info = await cubiq.invoke('pw:site').catch(() => null);
+  if (info && info.locked) {
+    keyAfterUnlock = () => answerPw('save');
+    await renderKey();
+    openPanel('key');
+    return;
+  }
+  answerPw('save');
+});
 $('#pw-never').addEventListener('click', () => answerPw('never'));
 $('#pw-no').addEventListener('click', () => answerPw('dismiss'));
 cubiq.on('pw-prompt', (prompt) => {
@@ -912,6 +1061,7 @@ cubiq.on('init', (d) => {
   state.settings = d.settings;
   state.bookmarks = d.bookmarks;
   state.addons = d.addons || [];
+  if (d.vault) state.vault = { locked: Boolean(d.vault.locked), hasMaster: Boolean(d.vault.hasMaster) };
   state.vpn = d.vpn;
   applyLanguage();
   for (const tab of d.tabs) {

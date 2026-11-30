@@ -6,6 +6,7 @@ const { BrowserWindow, WebContentsView, Menu, clipboard, nativeTheme, dialog, sc
 const data = require('./data');
 const shield = require('./shield');
 const sessions = require('./sessions');
+const passwords = require('./passwords');
 const vpn = require('./vpn');
 const engines = require('../shared/engines');
 const i18n = require('../shared/i18n');
@@ -173,6 +174,7 @@ class CubiqWindow {
         settings: data.publicSettings(),
         bookmarks: data.listBookmarks(),
         addons: isPrivate ? [] : require('./addons').list(),
+        vault: passwords.state(),
         vpn: vpn.status(),
         tabs: this.tabs.map((tab) => this.tabState(tab)),
         activeId: this.activeId,
@@ -235,6 +237,11 @@ class CubiqWindow {
           ? tab.certError ? 'error' : 'secure'
           : isInternal(url) ? 'internal' : url.startsWith('http://') ? 'insecure' : 'none',
       bookmarked: Boolean(data.findBookmark(url)),
+      // Für die Symbole in der Adressleiste: Einträge im Tresor für diese Seite und Stand der Übersetzung.
+      pwCount: tab.errorUrl ? 0 : passwords.siteInfo(passwords.originOf(url)).count,
+      translated: Boolean(tab.translate),
+      translateLang: tab.translate ? tab.translate.lang : '',
+      canTranslate: !tab.errorUrl && (Boolean(tab.translate) || (/^https?:/.test(url) && !shield.isLocalHost(host))),
       internal: isInternal(url),
       error: Boolean(tab.errorUrl),
       zoom: tab.zoom || 1,
@@ -384,6 +391,8 @@ class CubiqWindow {
       const samePage = tab.url === url;
       tab.url = url;
       tab.pendingUrl = null;
+      // Die Übersetzung gilt, solange der Tab bei Google Übersetzer bleibt.
+      if (tab.translate && !/^https:\/\/([a-z0-9-]+\.)*translate\.(goog|google\.com)\//i.test(url)) tab.translate = null;
       if (!url.startsWith('cubiq://error')) tab.schemeGuess = null;
       shield.clearUpgrade(wc.id);
       if (!samePage) {
@@ -720,6 +729,29 @@ class CubiqWindow {
     } else {
       this.createTab(url);
     }
+  }
+
+  // ----------------------------------------------------------- Übersetzen
+
+  // Lädt die Seite des aktiven Tabs über Google Übersetzer (lang = Zielsprache) oder wieder das Original (lang leer).
+  translate(lang) {
+    const tab = this.activeTab();
+    if (!tab || tab.errorUrl) return;
+    const wc = tab.view.webContents;
+    if (!lang) {
+      if (!tab.translate) return;
+      const original = tab.translate.original;
+      tab.translate = null;
+      wc.loadURL(original).catch(() => {});
+      return;
+    }
+    if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang)) return;
+    const original = tab.translate ? tab.translate.original : wc.getURL();
+    if (!/^https?:\/\//i.test(original) || shield.isLocalHost(shield.hostOf(original))) return;
+    tab.translate = { original, lang };
+    wc.loadURL(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(lang)}&hl=${encodeURIComponent(lang)}&u=${encodeURIComponent(original)}`).catch(() => {});
+    if (data.getSettings().translateTo !== lang) data.setSetting('translateTo', lang);
+    this.update(tab);
   }
 
   // ----------------------------------------------------------- Anmeldung (HTTP Basic/Digest, Proxy)

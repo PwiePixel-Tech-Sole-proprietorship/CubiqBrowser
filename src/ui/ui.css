@@ -990,3 +990,79 @@ body.maximized .window-controls .restore {
 body.private .menu-button {
   color: var(--color-private-300);
 }
+
+/* Symbole in der Adressleiste: Schlüssel (Passwörter) und Übersetzen */
+.omni-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--color-base-400);
+}
+.omni-icon.on {
+  color: var(--color-primary-300);
+}
+.omni-icon.locked {
+  color: var(--color-caution-300);
+}
+
+.panel-key {
+  width: 340px;
+}
+.key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 8px;
+}
+.key-row:hover {
+  background: var(--color-base-850);
+}
+.key-user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-base-50);
+}
+.key-text {
+  padding: 4px 12px 12px;
+  color: var(--color-base-300);
+  line-height: 1.5;
+}
+.key-form {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.key-error {
+  color: var(--color-danger-300);
+  font-size: 12px;
+}
+
+.panel-translate {
+  width: 320px;
+}
+.tr-langs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 0 4px;
+}
+.tr-langs .menu-item.sel {
+  background: color-mix(in srgb, var(--color-primary-600) 16%, var(--color-base-900));
+  color: var(--color-primary-200);
+}
+.tr-note {
+  padding: 8px 12px 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-base-400);
+}
+.tr-label {
+  padding: 2px 12px 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-base-500);
+}
