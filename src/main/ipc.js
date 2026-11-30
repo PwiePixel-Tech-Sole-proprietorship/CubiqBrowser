@@ -9,6 +9,9 @@ const vpn = require('./vpn');
 const { Vpn } = require('./vpn');
 const downloads = require('./downloads');
 const sessions = require('./sessions');
+const admin = require('./admin');
+const passwords = require('./passwords');
+const addons = require('./addons');
 const win = require('./window');
 const engines = require('../shared/engines');
 
@@ -169,6 +172,21 @@ async function suggestions(input, isPrivate = false) {
 
 // ------------------------------------------------------------- Interne Seiten
 
+const INTERNAL_PAGES = ['settings', 'history', 'bookmarks', 'downloads', 'admin', 'passwords'];
+
+// Passwort speichern? – Rückfragen, die gerade in einem Fenster angezeigt werden.
+const pendingLogins = new Map(); // id -> { origin, username, password, winRef }
+let pendingCounter = 0;
+
+function passwordContext(event) {
+  const entry = win.fromWebContents(event.sender);
+  const frame = event.senderFrame;
+  if (!entry || !entry.tab || !frame || frame !== event.sender.mainFrame) return null;
+  const origin = passwords.originOf(frame.url);
+  if (!origin || !passwords.available()) return null;
+  return { entry, origin };
+}
+
 const internalApi = {
   'settings.get': () => data.publicSettings(),
   'settings.set': (w, key, value) => {
@@ -205,6 +223,7 @@ const internalApi = {
   'vpn.toggle': (w, on) => vpnSetEnabled(Boolean(on)),
   'vpn.select': (w, id) => vpnSelect(String(id)),
   'vpn.add': async (w, server) => {
+    admin.required(); // VPN-Server trägt nur der Admin ein
     const url = normalizeServerUrl(server?.url);
     const token = String(server?.token || '').trim();
     if (token.length < 16) throw new Error('bad-token');
@@ -222,6 +241,7 @@ const internalApi = {
     return { ok: true, latency: test.latency };
   },
   'vpn.remove': async (w, id) => {
+    admin.required();
     const s = data.getSettings();
     data.setSetting('vpnServers', s.vpnServers.filter((x) => x.id !== id));
     if (s.vpnServer === id) {
@@ -243,6 +263,58 @@ const internalApi = {
       return { ok: false, error: err.message };
     }
   },
+  // ---- Admin
+  'admin.state': () => admin.state(),
+  'admin.setup': (w, password) => admin.setup(password),
+  'admin.unlock': (w, password) => admin.unlock(password),
+  'admin.lock': () => admin.lock(),
+  'admin.changePassword': (w, oldPassword, newPassword) => admin.changePassword(oldPassword, newPassword),
+  // ---- Add-ons
+  'addons.list': () => addons.list(),
+  'addons.installFolder': async (w) => {
+    admin.required();
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory'] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
+    return addons.installFolder(res.filePaths[0]);
+  },
+  'addons.installFile': async (w) => {
+    admin.required();
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openFile'], filters: [{ name: 'Add-ons', extensions: ['zip', 'crx', 'xpi'] }] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
+    return addons.installFile(res.filePaths[0]);
+  },
+  'addons.setEnabled': (w, id, enabled) => {
+    admin.required();
+    return addons.setEnabled(String(id), Boolean(enabled));
+  },
+  'addons.remove': (w, id) => {
+    admin.required();
+    return addons.remove(String(id));
+  },
+  'addons.openPopup': (w, id) => addons.openPage(String(id), 'popup', w.win),
+  'addons.openOptions': (w, id) => addons.openPage(String(id), 'options', w.win),
+  // ---- Passwörter
+  'passwords.state': () => ({
+    available: passwords.available(),
+    protection: passwords.protection(),
+    count: passwords.count(),
+    saveEnabled: data.getSettings().passwordSave,
+    autofillEnabled: data.getSettings().passwordAutofill,
+  }),
+  'passwords.list': () => passwords.list(),
+  'passwords.reveal': (w, id) => passwords.reveal(String(id)),
+  'passwords.copy': (w, id) => passwords.copy(String(id)),
+  'passwords.add': (w, entry) => {
+    const url = String(entry?.url || '').trim();
+    const origin = passwords.originOf(/^[a-z]+:\/\//i.test(url) ? url : `https://${url}`);
+    if (!origin) throw new Error('bad-url');
+    return passwords.save({ origin, username: entry?.username, password: entry?.password });
+  },
+  'passwords.update': (w, id, patch) => passwords.update(String(id), patch || {}),
+  'passwords.remove': (w, id) => passwords.remove(String(id)),
+  'passwords.never.list': () => passwords.neverList(),
+  'passwords.never.remove': (w, origin) => passwords.neverRemove(String(origin)),
+  'passwords.generate': (w, length) => passwords.generate(length),
   'downloads.list': (w) => downloads.all(w.isPrivate),
   'downloads.action': (w, id, what) => downloads.all(w.isPrivate).some((d) => d.id === id) && downloads.action(String(id), String(what)),
   'downloads.clear': (w) => downloads.clearFinished(w.isPrivate),
@@ -311,11 +383,40 @@ const internalApi = {
     }
   },
   'nav.internal': (w, page, section) => {
-    if (['settings', 'history', 'bookmarks', 'downloads'].includes(page)) w.win.openInternal(page, String(section || ''));
+    if (INTERNAL_PAGES.includes(page)) w.win.openInternal(page, String(section || ''));
   },
 };
 
+// Aus dem Tab (Preload, nicht von der Webseite erreichbar): Anmeldedaten zum Ausfüllen bzw. ein abgeschicktes Formular.
+function registerPasswordChannels() {
+  ipcMain.handle('pw:query', (event) => {
+    const ctx = passwordContext(event);
+    if (!ctx || !data.getSettings().passwordAutofill) return [];
+    return passwords.loginsFor(ctx.origin).map(({ username, password }) => ({ username, password }));
+  });
+  ipcMain.on('pw:used', (event, username) => {
+    const ctx = passwordContext(event);
+    if (ctx) passwords.touch(ctx.origin, String(username || ''));
+  });
+  ipcMain.on('pw:submit', (event, login) => {
+    const ctx = passwordContext(event);
+    if (!ctx || !data.getSettings().passwordSave || ctx.entry.win.isPrivate) return;
+    const username = String(login?.username || '').slice(0, 300);
+    const password = String(login?.password || '');
+    if (!password || password.length > 2000 || passwords.isNever(ctx.origin)) return;
+    const kind = passwords.compare(ctx.origin, username, password);
+    if (kind === 'same') return passwords.touch(ctx.origin, username);
+    // Gleiche Rückfrage nicht doppelt zeigen.
+    for (const p of pendingLogins.values()) if (p.origin === ctx.origin && p.username === username && p.password === password) return;
+    const id = ++pendingCounter;
+    pendingLogins.set(id, { origin: ctx.origin, username, password });
+    setTimeout(() => pendingLogins.delete(id), 5 * 60 * 1000).unref?.();
+    ctx.entry.win.send('pw-prompt', { id, host: ctx.origin.replace(/^https?:\/\//, ''), username, update: kind === 'update' });
+  });
+}
+
 function register() {
+  registerPasswordChannels();
   ipcMain.handle('internal', async (event, method, ...args) => {
     const entry = fromInternal(event);
     if (!entry || !internalApi[method]) throw new Error('not-allowed');
@@ -344,9 +445,21 @@ function register() {
   on('tab:menu', (w, id) => w.tabMenu(id));
   on('tab:mute', (w, id) => w.toggleMute(id));
   on('nav:go', (w, input, newTab, search) => w.navigate(String(input || ''), { newTab: Boolean(newTab), search: Boolean(search) }));
+  on('addon:open', (w, id, kind) => addons.openPage(String(id), kind === 'options' ? 'options' : 'popup', w.win));
+  on('pw:answer', (w, id, answer) => {
+    const pending = pendingLogins.get(Number(id));
+    pendingLogins.delete(Number(id));
+    if (!pending) return;
+    try {
+      if (answer === 'save') passwords.save(pending);
+      else if (answer === 'never') passwords.neverAdd(pending.origin);
+    } catch (err) {
+      console.error('[passwords]', err.message);
+    }
+  });
   on('auth:reply', (w, id, user, pass) => w.answerCredentials(Number(id), user == null ? null : { user: String(user), pass: String(pass || '') }));
   on('nav:action', (w, action) => w.nav(action));
-  on('nav:internal', (w, page, section) => ['settings', 'history', 'bookmarks', 'downloads'].includes(page) && w.openInternal(page, String(section || '')));
+  on('nav:internal', (w, page, section) => INTERNAL_PAGES.includes(page) && w.openInternal(page, String(section || '')));
   on('ui:layout', (w, height) => w.setChromeHeight(Number(height) || 0));
   handle('ui:overlay', (w, open) => w.setOverlay(Boolean(open)));
   on('ui:focus-page', (w) => w.activeTab()?.view.webContents.focus());

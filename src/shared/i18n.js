@@ -26,6 +26,21 @@
       'page.bookmarks': 'Lesezeichen',
       'page.downloads': 'Downloads',
       'page.error': 'Seite nicht erreichbar',
+      'page.admin': 'Admin-Bereich',
+      'page.passwords': 'Passwörter',
+
+      'addons.title': 'Add-ons',
+      'addons.none': 'Noch keine Add-ons installiert. Add-ons richtet der Admin im Admin-Bereich ein.',
+      'addons.manage': 'Add-ons verwalten',
+      'addons.options': 'Einstellungen des Add-ons',
+
+      'pw.save': 'Passwort für {host} speichern?',
+      'pw.update': 'Passwort für {host} aktualisieren?',
+      'pw.user': 'Benutzer: {user}',
+      'pw.yes': 'Speichern',
+      'pw.yesUpdate': 'Aktualisieren',
+      'pw.never': 'Nie für diese Seite',
+      'pw.no': 'Nicht jetzt',
 
       'nav.back': 'Zurück',
       'nav.forward': 'Vor',
@@ -179,6 +194,21 @@
       'page.bookmarks': 'Bookmarks',
       'page.downloads': 'Downloads',
       'page.error': 'Page unavailable',
+      'page.admin': 'Admin area',
+      'page.passwords': 'Passwords',
+
+      'addons.title': 'Add-ons',
+      'addons.none': 'No add-ons installed yet. The admin sets up add-ons in the admin area.',
+      'addons.manage': 'Manage add-ons',
+      'addons.options': 'Add-on settings',
+
+      'pw.save': 'Save password for {host}?',
+      'pw.update': 'Update password for {host}?',
+      'pw.user': 'User: {user}',
+      'pw.yes': 'Save',
+      'pw.yesUpdate': 'Update',
+      'pw.never': 'Never for this site',
+      'pw.no': 'Not now',
 
       'nav.back': 'Back',
       'nav.forward': 'Forward',

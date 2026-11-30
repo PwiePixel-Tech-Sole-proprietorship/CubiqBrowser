@@ -1233,7 +1233,7 @@ summary() {
   else
     printf '  Schlüssel:   schon angelegt (cubiq-vpn token list) – ein neuer: cubiq-vpn token add <Name>\n'
   fi
-  printf '\n  Im Cubiq Browser eintragen: Einstellungen → Cubiq VPN → Server hinzufügen\n'
+  printf '\n  Im Cubiq Browser eintragen: Menü → Admin-Bereich → VPN-Server → Server hinzufügen\n'
   if [ "$MODE" = proxy ]; then
     printf '\n  Noch zu tun: Dein Webserver muss https://%s/tunnel (WebSocket) und /health an\n' "$VHOST"
     printf '  http://127.0.0.1:%s weiterreichen und die Adresse des Browsers als X-Real-IP mitgeben.\n' "$LOCAL_PORT"

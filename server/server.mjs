@@ -102,7 +102,7 @@ if (process.argv[2] === 'token') {
     list.push({ name, hash: sha(token), created: new Date().toISOString() });
     writeTokens(list);
     console.log(`\nZugangsschlüssel für „${name}“ (wird nur jetzt angezeigt):\n\n  ${token}\n`);
-    console.log('Im Cubiq Browser: Einstellungen → Cubiq VPN → Server hinzufügen.\n');
+    console.log('Im Cubiq Browser: Menü → Admin-Bereich → VPN-Server → Server hinzufügen.\n');
   } else if (cmd === 'list') {
     if (!list.length) console.log('Noch keine Schlüssel. Anlegen: node server.mjs token add <Name>');
     for (const t of list) console.log(`${t.name}\t${t.created || ''}`);

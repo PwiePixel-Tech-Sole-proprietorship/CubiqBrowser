@@ -196,11 +196,53 @@ Nach dem Löschen werden Browser mit diesem Schlüssel innerhalb einer halben Mi
 
 ### Im Browser eintragen
 
-Einstellungen (`Strg+,`) → **Cubiq VPN** → **Server hinzufügen**: Adresse (z. B. `vpn.example.com` – `wss://` wird
-ergänzt) und Zugangsschlüssel eintragen. Der Browser prüft beides und speichert den Server erst, wenn die Verbindung
-klappt. Ein- und ausschalten lässt sich das VPN danach über die VPN-Schaltfläche neben der Adressleiste; „Meine IP
-prüfen“ zeigt, welche Adresse Webseiten gerade sehen. Es lassen sich mehrere Server eintragen, und auf Wunsch
-verbindet sich das VPN schon beim Start.
+VPN-Server trägt nur der **Admin** ein: Menü → **Admin-Bereich** → **VPN-Server** → Adresse (z. B.
+`vpn.example.com` – `wss://` wird ergänzt) und Zugangsschlüssel. Der Browser prüft beides und speichert den Server
+erst, wenn die Verbindung klappt. Alle anderen wählen unter Einstellungen → **Cubiq VPN** nur aus den eingetragenen
+Servern aus, schalten das VPN über die Schaltfläche neben der Adressleiste ein und aus und können mit „Meine IP
+prüfen“ sehen, welche Adresse Webseiten gerade sehen.
+
+## Admin-Bereich
+
+Unter Menü → **Admin-Bereich** (`cubiq://admin`) liegt die Verwaltung des Browsers. Beim ersten Öffnen legt man ein
+Admin-Passwort fest (mindestens 8 Zeichen); gespeichert wird davon nur ein Hash. Entsperrt bleibt der Bereich, bis man
+ihn sperrt, den Browser beendet oder 15 Minuten nichts darin tut. Nach fünf falschen Versuchen gibt es eine
+wachsende Wartezeit.
+
+Nur der Admin kann
+
+- **VPN-Server** eintragen und entfernen,
+- **Add-ons** installieren, ein- und ausschalten und entfernen.
+
+Das Passwort lässt sich nicht wiederherstellen. Der Schutz gilt innerhalb des Browsers: Wer die Dateien im
+Benutzerordner der App von Hand ändern kann, kommt daran vorbei.
+
+## Add-ons
+
+Der Cubiq Browser lädt Add-ons im **WebExtension-Format** – demselben Format wie bei Chrome und Firefox (ein Ordner mit
+`manifest.json`). Installiert wird im Admin-Bereich aus einem Ordner oder einer Datei (`.zip`, `.crx`, `.xpi`).
+Unterstützt werden vor allem Inhaltsskripte, Hintergrundskript, Popup und Optionsseite sowie `chrome.storage` und
+`chrome.runtime`; nicht jede Schnittstelle steht zur Verfügung, und einen Add-on-Store oder automatische
+Aktualisierungen gibt es nicht. In privaten Fenstern laufen keine Add-ons. Installierte Add-ons mit Popup erreicht man
+über das Puzzle-Symbol neben der Adressleiste.
+
+Wie man ein eigenes Add-on schreibt, steht in [`docs/ADDONS.md`](docs/ADDONS.md); ein Beispiel liegt unter
+[`addons/`](addons).
+
+## Passwörter
+
+Nach einer Anmeldung auf einer Seite bietet der Browser an, die Zugangsdaten zu speichern, und füllt sie beim
+nächsten Besuch von selbst aus (beides abschaltbar unter Einstellungen → Passwörter). Verwalten lassen sie sich unter
+Menü → **Passwörter** (`cubiq://passwords`): ansehen, kopieren, ändern, löschen, von Hand hinzufügen, sichere
+Passwörter erzeugen.
+
+- Gespeichert wird nur für verschlüsselte Seiten (`https://`) und den eigenen Rechner (`localhost`).
+- Die Passwörter liegen nur auf diesem Gerät, einzeln verschlüsselt über den Schlüsselbund des Systems (Windows DPAPI,
+  macOS-Schlüsselbund, unter Linux z. B. GNOME-Schlüsselbund). Fehlt ein Schlüsselbund, wird mit einem Schlüssel aus
+  einer nur für den Benutzer lesbaren Datei im Profil verschlüsselt – schwächer, aber nie Klartext.
+- Es gibt keine Synchronisierung und kein Hauptpasswort: Wer am angemeldeten Benutzerkonto des Rechners sitzt, kann
+  die Passwörter im Browser ansehen.
+- In privaten Fenstern wird ausgefüllt, aber nichts Neues gespeichert.
 
 ## Entwickeln
 
@@ -243,6 +285,7 @@ Release-Seite dieses Repositorys.
 - Einstellungen, Lesezeichen, Verlauf (höchstens 15 000 Einträge), Kacheln der Startseite, Download-Liste, die letzte
   Sitzung (offene Tabs) und der Zähler geblockter Anfragen – als einfache JSON-Dateien;
 - Cookies, Website-Daten und Cache der besuchten Seiten (das Chromium-Profil);
+- der Hash des Admin-Passworts, installierte Add-ons und gespeicherte Passwörter (verschlüsselt, siehe oben);
 - VPN-Server mit Zugangsschlüssel. Der Schlüssel wird über den Schlüsselbund des Systems verschlüsselt (Windows DPAPI,
   macOS-Schlüsselbund, unter Linux der Schlüsselbund der Arbeitsumgebung). Gibt es keinen, liegt er unverschlüsselt in
   der Einstellungsdatei.
