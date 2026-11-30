@@ -1,0 +1,46 @@
+# Cubiq VPN – Zusatz: Caddy als TLS-Abschluss vor dem VPN-Server (eigene Domain oder sslip.io-Adresse).
+# Wird von install.sh benutzt, wenn kein Cloudflare-Tunnel vorhanden ist. Von Hand:
+#   cp .env.example .env   (VPN_HOST eintragen)
+#   docker compose -p cubiq-vpn --env-file .env -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+#
+# Caddy erreicht den VPN-Server im gemeinsamen Standard-Netz unter http://cubiq-vpn:8080. Nach außen sind nur
+# 80 (Zertifikat, Umleitung auf https) und 443 (TCP + UDP für HTTP/3) offen.
+services:
+  caddy:
+    image: caddy:2
+    container_name: cubiq-vpn-caddy
+    restart: unless-stopped
+    depends_on:
+      - cubiq-vpn
+    environment:
+      VPN_HOST: "${VPN_HOST:?VPN_HOST fehlt (Adresse des VPN-Servers, z. B. vpn.example.com)}"
+      ACME_EMAIL: "${ACME_EMAIL:-}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ${CUBIQ_CADDYFILE:-./Caddyfile.template}:/etc/caddy/Caddyfile:ro
+      # Zertifikate und Let's-Encrypt-Konto – müssen Neustarts überleben.
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  caddy-data:
+  caddy-config:
