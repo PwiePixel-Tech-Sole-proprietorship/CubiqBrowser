@@ -1,0 +1,41 @@
+/*
+ * Lesehilfe (Beispiel-Add-on für den Cubiq Browser) – Stil des Inhaltsskripts.
+ * Diese Datei wird in jede http/https-Seite geladen. Sie wirkt aber nur, solange content.js die Klasse
+ * "cubiq-lesehilfe" am <html>-Element gesetzt hat. Die Schriftgröße kommt als CSS-Variable von content.js.
+ * "!important" ist nötig, weil die Regeln der Seite sonst gewinnen würden.
+ */
+
+/* Fließtext: größere Schrift, mehr Zeilenabstand, kürzere Zeilen */
+html.cubiq-lesehilfe :is(p, blockquote, dd, figcaption),
+html.cubiq-lesehilfe :is(article, main, [role="main"]) li {
+  font-size: var(--cubiq-lesehilfe-schrift, 20px) !important;
+  line-height: 1.7 !important;
+  max-width: 36em !important;
+  letter-spacing: 0.01em !important;
+  word-spacing: 0.04em !important;
+}
+
+/* Blocksatz reißt Löcher in die Zeilen – linksbündig liest sich ruhiger */
+html.cubiq-lesehilfe :is(p, blockquote, dd) {
+  text-align: start !important;
+  hyphens: auto !important;
+}
+
+/* Kurze Rückmeldung beim Umschalten mit Alt+L (das Element legt content.js an) */
+.cubiq-lesehilfe-hinweis {
+  all: initial;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483647;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #1d2520;
+  color: #eef4ef;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 0 0 1px #29332c;
+  font: 500 14px/1.4 system-ui, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+.cubiq-lesehilfe-hinweis.ist-an {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 0 0 1px #71a330;
+}

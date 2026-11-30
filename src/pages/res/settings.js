@@ -17,8 +17,10 @@
       'set.nav.search': 'Suche',
       'set.nav.shield': 'Cubiq Shield',
       'set.nav.vpn': 'Cubiq VPN',
+      'set.nav.passwords': 'Passwörter',
       'set.nav.downloads': 'Downloads',
       'set.nav.data': 'Browserdaten',
+      'set.nav.admin': 'Add-ons und Verwaltung',
       'set.nav.about': 'Über',
 
       'set.saved': 'Gespeichert',
@@ -26,10 +28,6 @@
       'set.failed': 'Das hat nicht geklappt.',
       'set.loadFailed': 'Die Einstellungen ließen sich nicht laden. Bitte lade die Seite neu.',
       'set.cancel': 'Abbrechen',
-      'set.optional': '(optional)',
-      'set.copy': 'Kopieren',
-      'set.copied': 'Kopiert',
-      'set.copyFailed': 'Bitte von Hand markieren und kopieren.',
 
       'set.language': 'Sprache',
       'set.languageDesc': 'Sprache der Menüs und Seiten des Browsers.',
@@ -111,8 +109,13 @@
       'set.exceptions.removed': 'Ausnahme für {host} entfernt',
 
       'set.vpn.lead':
-        'Cubiq VPN verbindet den Browser mit deinem eigenen Server. Webseiten sehen dann die IP-Adresse des Servers statt deiner eigenen, und alles, was du im Browser machst, läuft verschlüsselt durch diesen Tunnel. Andere Programme auf deinem PC gehen nicht durch das VPN – es schützt nur den Cubiq Browser.',
-      'set.vpn.noServerShort': 'Noch kein Server eingetragen – füge unten einen hinzu.',
+        'Cubiq VPN verbindet den Browser mit einem eigenen Server. Webseiten sehen dann die IP-Adresse des Servers statt deiner eigenen, und alles, was du im Browser machst, läuft verschlüsselt durch diesen Tunnel. Andere Programme auf deinem PC gehen nicht durch das VPN – es schützt nur den Cubiq Browser.',
+      'set.vpn.noServerShort': 'Noch kein Server eingetragen – das macht der Admin im Admin-Bereich.',
+      'set.vpn.noServer':
+        'Noch kein Server eingetragen. Der Admin muss erst im Admin-Bereich einen Cubiq-VPN-Server eintragen – danach kannst du das VPN hier einschalten.',
+      'set.vpn.adminTitle': 'VPN-Server verwaltet der Admin',
+      'set.vpn.adminDesc':
+        'Server hinzufügen oder entfernen geht nur im Admin-Bereich – dafür brauchst du das Admin-Passwort. Auswählen, testen und einschalten kannst du hier.',
       'set.vpn.lineOff': 'Webseiten sehen deine eigene IP-Adresse. Ausgewählter Server: {server}',
       'set.vpn.lineConnecting': 'Verbindung zu {server} wird aufgebaut …',
       'set.vpn.retrying': 'Der Browser versucht es von selbst weiter.',
@@ -123,39 +126,18 @@
       'set.vpn.autoDesc':
         'War das VPN beim Beenden an, verbindet es sich beim nächsten Start von selbst wieder. Ist das hier aus, startet der Browser immer ohne VPN.',
       'set.vpn.checkIpDesc': 'Zeigt, welche IP-Adresse Webseiten gerade von dir sehen. Dafür wird einmal der Dienst api.ipify.org gefragt.',
-      'set.vpn.ipViaVpn': 'Das VPN ist an – das ist die Adresse deines Servers.',
+      'set.vpn.ipViaVpn': 'Das VPN ist an – das ist die Adresse des Servers.',
       'set.vpn.ipDirect': 'Das VPN ist aus – das ist deine eigene Adresse.',
       'set.vpn.ipFailedVpn': 'Das VPN ist an, aber gerade nicht verbunden. Solange geht nichts am Tunnel vorbei.',
-      'set.vpn.servers': 'Deine Server',
+      'set.vpn.servers': 'Server',
       'set.vpn.selected': 'Ausgewählt',
       'set.vpn.select': 'Auswählen',
       'set.vpn.selectedToast': '{name} ausgewählt',
       'set.vpn.test': 'Testen',
       'set.vpn.testing': 'Wird getestet …',
       'set.vpn.testOk': 'Erreichbar, Schlüssel stimmt. Antwort in {ms} ms.',
-      'set.vpn.remove': 'Entfernen',
-      'set.vpn.removeTitle': '„{name}“ entfernen?',
-      'set.vpn.removeText': 'Adresse und Zugangsschlüssel werden aus dem Browser gelöscht. Auf dem Server selbst ändert sich nichts.',
-      'set.vpn.removeActive': 'Das VPN läuft gerade über diesen Server und wird dabei getrennt.',
-      'set.vpn.removed': 'Server entfernt',
       'set.vpn.noToken': 'kein Zugangsschlüssel gespeichert',
-      'set.vpn.name': 'Name',
-      'set.vpn.namePlaceholder': 'z. B. Mein Server',
-      'set.vpn.url': 'Adresse',
-      'set.vpn.urlPlaceholder': 'vpn.cubiq.studio oder wss://…',
-      'set.vpn.urlHint': 'Die Adresse deines Cubiq-VPN-Servers. Fehlt „wss://“ am Anfang, wird es ergänzt.',
-      'set.vpn.token': 'Zugangsschlüssel',
-      'set.vpn.tokenHint':
-        'Den Schlüssel zeigt dir dein Server beim Einrichten an. Er bleibt auf diesem Gerät und wird – wenn dein System das kann – verschlüsselt gespeichert.',
-      'set.vpn.tokenShow': 'Schlüssel anzeigen',
-      'set.vpn.tokenHide': 'Schlüssel verbergen',
-      'set.vpn.add': 'Prüfen und hinzufügen',
-      'set.vpn.adding': 'Server wird geprüft …',
-      'set.vpn.added': 'Server hinzugefügt – Antwort in {ms} ms',
       'set.vpn.err.badUrl': 'Das ist keine gültige Adresse. Gib etwas wie vpn.cubiq.studio oder wss://vpn.example.org ein.',
-      'set.vpn.err.insecure':
-        'Unverschlüsselte Adressen (ws:// oder http://) sind nur für Server im eigenen Netzwerk erlaubt. Nimm eine wss://-Adresse.',
-      'set.vpn.err.badToken': 'Der Zugangsschlüssel ist zu kurz. Kopiere ihn vollständig – er hat mindestens 16 Zeichen.',
       'set.vpn.err.auth':
         'Der Server hat den Zugangsschlüssel abgelehnt. Prüfe, ob du ihn vollständig und ohne Leerzeichen kopiert hast.',
       'set.vpn.err.notFound': 'Der Server wurde nicht gefunden. Prüfe die Adresse auf Tippfehler und ob du online bist.',
@@ -167,12 +149,30 @@
       'set.vpn.err.noServer': 'Diesen Server gibt es nicht mehr.',
       'set.vpn.err.closed': 'Die Verbindung zum Server ist abgebrochen.',
       'set.vpn.err.other': 'Die Verbindung hat nicht geklappt ({detail}).',
-      'set.vpn.guide': 'So richtest du deinen Server ein',
-      'set.vpn.guide1': 'Du brauchst einen eigenen Server, zum Beispiel einen gemieteten KVM-Server. Melde dich dort an.',
-      'set.vpn.guide2': 'Lege die Datei install.sh aus dem Cubiq-Browser-Projekt auf dem Server ab und starte sie:',
-      'set.vpn.guide3':
-        'Am Ende zeigt das Skript die Adresse deines Servers und deinen Zugangsschlüssel an. Der Schlüssel ist nur dieses eine Mal zu sehen – kopiere ihn gleich.',
-      'set.vpn.guide4': 'Trage Adresse und Schlüssel oben bei „Server hinzufügen“ ein. Fertig.',
+
+      'set.pw.lead':
+        'Der Cubiq Browser kann sich deine Anmeldedaten für Webseiten merken. Sie bleiben auf diesem Gerät und werden verschlüsselt gespeichert.',
+      'set.pw.save': 'Speichern von Passwörtern anbieten',
+      'set.pw.saveDesc': 'Nach dem Anmelden auf einer Seite fragt der Browser, ob er Benutzername und Passwort speichern soll.',
+      'set.pw.autofill': 'Anmeldedaten automatisch ausfüllen',
+      'set.pw.autofillDesc': 'Trägt gespeicherte Anmeldedaten auf der passenden Seite von selbst in das Anmeldeformular ein.',
+      'set.pw.saved': 'Gespeicherte Passwörter',
+      'set.pw.countNone': 'Noch keine Passwörter gespeichert.',
+      'set.pw.countOne': '1 Passwort gespeichert. Ansehen, kopieren, ändern oder löschen kannst du es in der Passwortverwaltung.',
+      'set.pw.countMany': '{count} Passwörter gespeichert. Ansehen, kopieren, ändern oder löschen kannst du sie in der Passwortverwaltung.',
+      'set.pw.countUnknown': 'Ansehen, kopieren, ändern oder löschen kannst du sie in der Passwortverwaltung.',
+      'set.pw.manage': 'Passwörter verwalten',
+      'set.pw.unavailableTitle': 'Auf diesem Gerät lassen sich keine Passwörter speichern',
+      'set.pw.unavailable':
+        'Dein System bietet dem Browser keinen sicheren Speicher an. Damit Passwörter nicht ungeschützt auf der Festplatte liegen, speichert der Cubiq Browser hier keine und füllt auch nichts aus.',
+      'set.pw.unavailableLinux':
+        'Unter Linux hilft meist ein Schlüsselbund wie GNOME Keyring oder KWallet. Richte ihn ein und starte den Browser neu.',
+
+      'set.admin.title': 'Admin-Bereich',
+      'set.admin.desc': 'Add-ons installieren und VPN-Server verwalten. Der Admin-Bereich ist mit einem eigenen Passwort geschützt.',
+      'set.admin.open': 'Admin-Bereich öffnen',
+      'set.admin.addonsOne': '1 Add-on installiert, davon eingeschaltet: {on}',
+      'set.admin.addonsMany': '{count} Add-ons installiert, davon eingeschaltet: {on}',
 
       'set.dl.dir': 'Speicherort',
       'set.dl.default': 'Der normale Downloads-Ordner deines Systems',
@@ -227,8 +227,10 @@
       'set.nav.search': 'Search',
       'set.nav.shield': 'Cubiq Shield',
       'set.nav.vpn': 'Cubiq VPN',
+      'set.nav.passwords': 'Passwords',
       'set.nav.downloads': 'Downloads',
       'set.nav.data': 'Browsing data',
+      'set.nav.admin': 'Add-ons and admin',
       'set.nav.about': 'About',
 
       'set.saved': 'Saved',
@@ -236,10 +238,6 @@
       'set.failed': 'That did not work.',
       'set.loadFailed': 'The settings could not be loaded. Please reload the page.',
       'set.cancel': 'Cancel',
-      'set.optional': '(optional)',
-      'set.copy': 'Copy',
-      'set.copied': 'Copied',
-      'set.copyFailed': 'Please select and copy it by hand.',
 
       'set.language': 'Language',
       'set.languageDesc': 'Language of the browser’s menus and pages.',
@@ -319,8 +317,13 @@
       'set.exceptions.removed': 'Exception for {host} removed',
 
       'set.vpn.lead':
-        'Cubiq VPN connects the browser to your own server. Websites then see the server’s IP address instead of yours, and everything you do in the browser travels encrypted through this tunnel. Other apps on your PC do not use the VPN – it only protects Cubiq Browser.',
-      'set.vpn.noServerShort': 'No server added yet – add one below.',
+        'Cubiq VPN connects the browser to a server of your own. Websites then see the server’s IP address instead of yours, and everything you do in the browser travels encrypted through this tunnel. Other apps on your PC do not use the VPN – it only protects Cubiq Browser.',
+      'set.vpn.noServerShort': 'No server added yet – the admin does that in the admin area.',
+      'set.vpn.noServer':
+        'No server added yet. The admin first has to add a Cubiq VPN server in the admin area – after that you can turn the VPN on here.',
+      'set.vpn.adminTitle': 'VPN servers are managed by the admin',
+      'set.vpn.adminDesc':
+        'Adding or removing servers is only possible in the admin area – you need the admin password for that. Selecting, testing and turning on works here.',
       'set.vpn.lineOff': 'Websites see your own IP address. Selected server: {server}',
       'set.vpn.lineConnecting': 'Connecting to {server} …',
       'set.vpn.retrying': 'The browser keeps trying by itself.',
@@ -331,39 +334,18 @@
       'set.vpn.autoDesc':
         'If the VPN was on when you quit, it reconnects by itself on the next start. With this off, the browser always starts without the VPN.',
       'set.vpn.checkIpDesc': 'Shows which IP address websites currently see from you. This asks the service api.ipify.org once.',
-      'set.vpn.ipViaVpn': 'The VPN is on – this is your server’s address.',
+      'set.vpn.ipViaVpn': 'The VPN is on – this is the server’s address.',
       'set.vpn.ipDirect': 'The VPN is off – this is your own address.',
       'set.vpn.ipFailedVpn': 'The VPN is on but not connected right now. Until then nothing bypasses the tunnel.',
-      'set.vpn.servers': 'Your servers',
+      'set.vpn.servers': 'Servers',
       'set.vpn.selected': 'Selected',
       'set.vpn.select': 'Select',
       'set.vpn.selectedToast': '{name} selected',
       'set.vpn.test': 'Test',
       'set.vpn.testing': 'Testing …',
       'set.vpn.testOk': 'Reachable, key accepted. Responded in {ms} ms.',
-      'set.vpn.remove': 'Remove',
-      'set.vpn.removeTitle': 'Remove “{name}”?',
-      'set.vpn.removeText': 'The address and access key are deleted from the browser. Nothing changes on the server itself.',
-      'set.vpn.removeActive': 'The VPN is currently running through this server and will be disconnected.',
-      'set.vpn.removed': 'Server removed',
       'set.vpn.noToken': 'no access key stored',
-      'set.vpn.name': 'Name',
-      'set.vpn.namePlaceholder': 'e.g. My server',
-      'set.vpn.url': 'Address',
-      'set.vpn.urlPlaceholder': 'vpn.cubiq.studio or wss://…',
-      'set.vpn.urlHint': 'The address of your Cubiq VPN server. If “wss://” is missing at the start, it is added.',
-      'set.vpn.token': 'Access key',
-      'set.vpn.tokenHint':
-        'Your server shows you the key during setup. It stays on this device and is stored encrypted if your system supports that.',
-      'set.vpn.tokenShow': 'Show key',
-      'set.vpn.tokenHide': 'Hide key',
-      'set.vpn.add': 'Test and add',
-      'set.vpn.adding': 'Testing server …',
-      'set.vpn.added': 'Server added – responded in {ms} ms',
       'set.vpn.err.badUrl': 'That is not a valid address. Enter something like vpn.cubiq.studio or wss://vpn.example.org.',
-      'set.vpn.err.insecure':
-        'Unencrypted addresses (ws:// or http://) are only allowed for servers on your own network. Use a wss:// address.',
-      'set.vpn.err.badToken': 'The access key is too short. Copy it completely – it has at least 16 characters.',
       'set.vpn.err.auth': 'The server rejected the access key. Check that you copied it completely and without spaces.',
       'set.vpn.err.notFound': 'The server was not found. Check the address for typos and that you are online.',
       'set.vpn.err.refused': 'The server cannot be reached. Is the Cubiq VPN server running there and reachable from outside?',
@@ -373,12 +355,29 @@
       'set.vpn.err.noServer': 'This server no longer exists.',
       'set.vpn.err.closed': 'The connection to the server was lost.',
       'set.vpn.err.other': 'The connection did not work ({detail}).',
-      'set.vpn.guide': 'How to set up your server',
-      'set.vpn.guide1': 'You need a server of your own, for example a rented KVM server. Log in to it.',
-      'set.vpn.guide2': 'Put the file install.sh from the Cubiq Browser project on the server and run it:',
-      'set.vpn.guide3':
-        'At the end the script shows your server’s address and your access key. The key is shown only this once – copy it right away.',
-      'set.vpn.guide4': 'Enter the address and key above under “Add server”. Done.',
+
+      'set.pw.lead':
+        'Cubiq Browser can remember your sign-in details for websites. They stay on this device and are stored encrypted.',
+      'set.pw.save': 'Offer to save passwords',
+      'set.pw.saveDesc': 'After you sign in on a site, the browser asks whether it should save the username and password.',
+      'set.pw.autofill': 'Fill in sign-in details automatically',
+      'set.pw.autofillDesc': 'Enters saved sign-in details into the sign-in form of the matching site by itself.',
+      'set.pw.saved': 'Saved passwords',
+      'set.pw.countNone': 'No passwords saved yet.',
+      'set.pw.countOne': '1 password saved. You can view, copy, change or delete it in the password manager.',
+      'set.pw.countMany': '{count} passwords saved. You can view, copy, change or delete them in the password manager.',
+      'set.pw.countUnknown': 'You can view, copy, change or delete them in the password manager.',
+      'set.pw.manage': 'Manage passwords',
+      'set.pw.unavailableTitle': 'Passwords cannot be saved on this device',
+      'set.pw.unavailable':
+        'Your system does not offer the browser a secure store. So that passwords do not lie unprotected on the disk, Cubiq Browser saves none here and fills nothing in.',
+      'set.pw.unavailableLinux': 'On Linux a keyring such as GNOME Keyring or KWallet usually helps. Set it up and restart the browser.',
+
+      'set.admin.title': 'Admin area',
+      'set.admin.desc': 'Install add-ons and manage VPN servers. The admin area is protected by its own password.',
+      'set.admin.open': 'Open admin area',
+      'set.admin.addonsOne': '1 add-on installed, turned on: {on}',
+      'set.admin.addonsMany': '{count} add-ons installed, turned on: {on}',
 
       'set.dl.dir': 'Save location',
       'set.dl.default': 'Your system’s regular Downloads folder',
@@ -439,8 +438,8 @@
     tests: new Map(), // Server-ID -> { busy } | Ergebnis von vpn.test
     vpnBusy: false,
     vpnWanted: false, // was der Schalter zeigen soll, solange das Umschalten läuft
-    addBusy: false,
-    addError: null, // { code, field }
+    passwords: null, // Ergebnis von passwords.state, null = (noch) nicht bekannt
+    addons: null, // Liste der Add-ons (nur für die Anzahl), null = nicht bekannt
     ip: null, // { busy } | Ergebnis von vpn.checkIp
     filterBusy: false,
     filterError: null, // { code } | { message }
@@ -450,7 +449,7 @@
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const SECTION_ALIAS = { allgemein: 'general', suche: 'search', datenschutz: 'shield', privacy: 'shield', daten: 'data', ueber: 'about' };
+  const SECTION_ALIAS = { allgemein: 'general', suche: 'search', datenschutz: 'shield', privacy: 'shield', passwoerter: 'passwords', daten: 'data', addons: 'admin', verwaltung: 'admin', ueber: 'about' };
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const sigs = new Map(); // merkt sich, womit eine Liste zuletzt gezeichnet wurde – spart unnötiges Neuzeichnen
 
@@ -667,10 +666,11 @@
     renderShield();
     renderVpnStatus();
     renderVpnServers();
-    renderAddForm();
     renderIp();
+    renderPasswords();
     renderDownloads();
     renderData();
+    renderAdmin();
     renderAbout();
   }
 
@@ -725,6 +725,7 @@
       state.info = await api.call('app.info');
       if (state.info.isDefault) state.defaultFailed = false;
       renderGeneral();
+      if (state.settings) renderPasswords();
       renderAbout();
     } catch {
       /* bleibt beim alten Stand */
@@ -881,8 +882,6 @@
   // Übersetzt die Fehlerkennungen aus vpn.js / ipc.js in verständliche Sätze.
   function explainVpnError(code) {
     const c = String(code || '');
-    if (/bad-token/.test(c)) return t('set.vpn.err.badToken');
-    if (/insecure/.test(c)) return t('set.vpn.err.insecure');
     if (/bad-url|Invalid URL/i.test(c)) return t('set.vpn.err.badUrl');
     if (c === 'auth') return t('set.vpn.err.auth');
     if (c === 'no-server') return t('set.vpn.err.noServer');
@@ -1011,16 +1010,15 @@
       if (!server.hasToken) meta.push(t('set.vpn.noToken'));
 
       const actions = el('div', { class: 'server-actions' });
-      const action = (what, label, iconName, cls) =>
+      const action = (what, label, iconName) =>
         el(
           'button',
-          { class: `btn btn-sm ${cls || ''}`.trim(), type: 'button', 'aria-disabled': busy ? 'true' : null, dataset: { server: id, action: what, fkey: `${what}:${id}` } },
+          { class: 'btn btn-sm', type: 'button', 'aria-disabled': busy ? 'true' : null, dataset: { server: id, action: what, fkey: `${what}:${id}` } },
           icon(iconName, 'icon-sm'),
           el('span', { text: label }),
         );
       if (!isSelected) actions.append(action('select', t('set.vpn.select'), 'check'));
       actions.append(action('test', busy ? t('set.vpn.testing') : t('set.vpn.test'), 'bolt'));
-      actions.append(action('remove', t('set.vpn.remove'), 'trash', 'btn-ghost'));
 
       const item = el(
         'li',
@@ -1067,97 +1065,7 @@
       }
       state.tests.set(id, { ok: Boolean(res && res.ok), latency: res && res.latency, error: res && res.error });
       renderVpnServers();
-      return;
     }
-
-    if (what === 'remove') {
-      const active = state.settings.vpnEnabled && state.settings.vpnServer === server.id;
-      const confirmed = await confirmDialog({
-        title: t('set.vpn.removeTitle', { name }),
-        text: t('set.vpn.removeText') + (active ? ` ${t('set.vpn.removeActive')}` : ''),
-        okLabel: t('set.vpn.remove'),
-      });
-      if (!confirmed) return;
-      try {
-        const next = await api.call('vpn.remove', server.id);
-        state.tests.delete(id);
-        applySettings(next);
-        toast(t('set.vpn.removed'));
-      } catch {
-        toast(t('set.failed'), true);
-        await refreshSettings();
-      }
-      if (!$('#vpn-servers').contains(document.activeElement)) {
-        (servers().length ? $('#vpn-servers') : $('#vpn-url')).focus({ preventScroll: true });
-      }
-    }
-  }
-
-  // ---- Server hinzufügen
-
-  function renderAddForm() {
-    const error = $('#vpn-form-error');
-    const message = state.addError ? explainVpnError(state.addError.code) : '';
-    error.hidden = !message;
-    setText(error, message);
-    for (const field of ['url', 'token']) {
-      const input = $(`#vpn-${field}`);
-      if (state.addError && state.addError.field === field) input.setAttribute('aria-invalid', 'true');
-      else input.removeAttribute('aria-invalid');
-    }
-    $('#vpn-add').disabled = state.addBusy;
-    $('#vpn-form-busy').hidden = !state.addBusy;
-
-    const tokenInput = $('#vpn-token');
-    const show = $('#vpn-token-show');
-    const visible = tokenInput.type === 'text';
-    const label = visible ? t('set.vpn.tokenHide') : t('set.vpn.tokenShow');
-    show.setAttribute('aria-pressed', String(visible));
-    show.setAttribute('aria-label', label);
-    show.title = label;
-  }
-
-  function addErrorField(code) {
-    const c = String(code || '');
-    if (/bad-token/.test(c) || c === 'auth') return 'token';
-    return 'url';
-  }
-
-  async function addServer() {
-    if (state.addBusy) return;
-    const name = $('#vpn-name').value.trim();
-    const url = $('#vpn-url').value.trim();
-    const token = $('#vpn-token').value.trim();
-
-    const fail = (code) => {
-      state.addError = { code, field: addErrorField(code) };
-      renderAddForm();
-      $(`#vpn-${state.addError.field}`).focus();
-    };
-    if (!url) return fail('bad-url');
-    if (token.length < 16) return fail('bad-token'); // dieselbe Regel wie im Hauptprozess
-
-    state.addBusy = true;
-    state.addError = null;
-    renderAddForm();
-    let res;
-    try {
-      res = await api.call('vpn.add', { name, url, token });
-    } catch (err) {
-      res = { ok: false, error: errText(err) };
-    }
-    state.addBusy = false;
-
-    if (res && res.ok) {
-      $('#vpn-form').reset();
-      $('#vpn-token').type = 'password';
-      renderAddForm();
-      toast(t('set.vpn.added', { ms: Number(res.latency) || 0 }));
-      await refreshSettings();
-      refocus($('#vpn-servers'));
-      return;
-    }
-    fail((res && res.error) || 'unknown');
   }
 
   // ---- Meine IP prüfen
@@ -1201,28 +1109,67 @@
     refocus($('#ip-check'));
   }
 
-  // ---- Befehl aus der Anleitung kopieren
+  // ---------------------------------------------------------------- Passwörter
 
-  async function copyCommand() {
-    const source = $('#guide-cmd');
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(source.textContent);
-      ok = true;
-    } catch {
-      // Ohne Erlaubnis für die Zwischenablage: Text markieren und auf dem klassischen Weg kopieren.
-      try {
-        const range = document.createRange();
-        range.selectNodeContents(source);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        ok = document.execCommand('copy');
-      } catch {
-        ok = false;
-      }
+  // Ohne sicheren Speicher des Systems (available: false) gibt es nur eine Erklärung – keine Schalter, kein Knopf.
+  function renderPasswords() {
+    const pw = state.passwords;
+    const unavailable = Boolean(pw && pw.available === false);
+    $('#pw-unavailable').hidden = !unavailable;
+    $('#pw-card').hidden = unavailable;
+    if (unavailable) {
+      const linux = Boolean(state.info && state.info.platform === 'linux');
+      setText($('#pw-unavailable-title'), t('set.pw.unavailableTitle'));
+      setText($('#pw-unavailable-text'), t('set.pw.unavailable') + (linux ? ` ${t('set.pw.unavailableLinux')}` : ''));
+      return;
     }
-    toast(ok ? t('set.copied') : t('set.copyFailed'), !ok);
+    const count = pw ? Math.max(0, Number(pw.count) || 0) : null;
+    let text;
+    if (count == null) text = t('set.pw.countUnknown');
+    else if (count === 0) text = t('set.pw.countNone');
+    else if (count === 1) text = t('set.pw.countOne');
+    else text = t('set.pw.countMany', { count: fmtNumber(count) });
+    setText($('#pw-count'), text);
+  }
+
+  async function refreshPasswords() {
+    try {
+      const pw = await api.call('passwords.state');
+      state.passwords = pw && typeof pw === 'object' ? pw : null;
+    } catch {
+      /* bleibt beim alten Stand */
+    }
+    if (state.settings) renderPasswords();
+  }
+
+  // ---------------------------------------------------------------- Add-ons und Verwaltung
+
+  function renderAdmin() {
+    const note = $('#admin-addons');
+    const list = Array.isArray(state.addons) ? state.addons : [];
+    note.hidden = !list.length;
+    if (!list.length) return;
+    const on = fmtNumber(list.filter((addon) => addon && addon.enabled).length);
+    setText(note, list.length === 1 ? t('set.admin.addonsOne', { on }) : t('set.admin.addonsMany', { count: fmtNumber(list.length), on }));
+  }
+
+  async function refreshAddons() {
+    try {
+      const list = await api.call('addons.list');
+      state.addons = Array.isArray(list) ? list : null;
+    } catch {
+      /* bleibt beim alten Stand */
+    }
+    if (state.settings) renderAdmin();
+  }
+
+  // Admin-Bereich und Passwortverwaltung sind eigene Seiten des Browsers.
+  async function openInternal(page, section) {
+    try {
+      await api.call('nav.internal', page, section || '');
+    } catch {
+      toast(t('set.failed'), true);
+    }
   }
 
   // ---------------------------------------------------------------- Downloads
@@ -1425,6 +1372,8 @@
     document.addEventListener('click', (event) => {
       const remove = event.target.closest('[data-remove-host]');
       if (remove) removeHost(remove.dataset.list, remove.dataset.removeHost);
+      const internal = event.target.closest('[data-internal]');
+      if (internal) openInternal(internal.dataset.internal, internal.dataset.section);
     });
 
     // VPN
@@ -1434,24 +1383,7 @@
       const button = event.target.closest('[data-action]');
       if (button && button.getAttribute('aria-disabled') !== 'true') serverAction(button.dataset.action, button.dataset.server);
     });
-    $('#vpn-form').addEventListener('submit', (event) => {
-      event.preventDefault();
-      addServer();
-    });
-    for (const id of ['#vpn-url', '#vpn-token']) {
-      $(id).addEventListener('input', () => {
-        if (!state.addError) return;
-        state.addError = null;
-        renderAddForm();
-      });
-    }
-    $('#vpn-token-show').addEventListener('click', () => {
-      const input = $('#vpn-token');
-      input.type = input.type === 'password' ? 'text' : 'password';
-      renderAddForm();
-    });
     $('#ip-check').addEventListener('click', checkIp);
-    $('#guide-copy').addEventListener('click', copyCommand);
 
     // Downloads
     $('#dl-choose').addEventListener('click', chooseDownloadDir);
@@ -1499,11 +1431,13 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
 
-    // Wenn der Tab wieder nach vorne kommt: Statistik und Standardbrowser-Status auffrischen
+    // Wenn der Tab wieder nach vorne kommt: Statistik, Standardbrowser-Status und die Zahlen zu Passwörtern und Add-ons auffrischen
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       refreshStats();
       refreshInfo();
+      refreshPasswords();
+      refreshAddons();
     });
     window.addEventListener('focus', refreshStats);
     setInterval(refreshStats, 20000);
@@ -1528,6 +1462,20 @@
       state.vpn = status;
       renderVpnStatus();
     });
+    // Die Liste selbst (Seiten, Benutzernamen) braucht diese Seite nicht – nur die Anzahl.
+    api.on('passwords', (list) => {
+      if (Array.isArray(list) && state.passwords && state.passwords.available !== false) {
+        state.passwords = { ...state.passwords, count: list.length };
+        if (state.settings) renderPasswords();
+      } else refreshPasswords();
+    });
+    api.on('addons', (list) => {
+      state.addons = Array.isArray(list) ? list : null;
+      if (state.settings) renderAdmin();
+    });
+
+    // Passwörter und Add-ons sind Zugaben: Fehlt eine Antwort, bleibt der Rest der Seite benutzbar.
+    const extras = Promise.allSettled([api.call('passwords.state'), api.call('addons.list')]);
 
     try {
       const [settings, vpn, info, engines, stats] = await Promise.all([
@@ -1541,6 +1489,9 @@
       state.info = info;
       state.engines = Array.isArray(engines) ? engines : [];
       state.stats = stats;
+      const [passwords, addons] = await extras;
+      if (passwords.status === 'fulfilled' && passwords.value && typeof passwords.value === 'object') state.passwords = passwords.value;
+      if (addons.status === 'fulfilled' && Array.isArray(addons.value)) state.addons = addons.value;
       applySettings(settings);
     } catch {
       const error = $('#load-error');

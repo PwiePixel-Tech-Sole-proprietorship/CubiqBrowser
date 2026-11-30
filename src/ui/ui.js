@@ -616,7 +616,9 @@ $('#panel-vpn').addEventListener('click', async (e) => {
   }
   if (e.target.closest('#vpn-manage')) {
     closePanel();
-    cubiq.send('nav:internal', 'settings', 'vpn');
+    // Ohne Server führt der Knopf zum Admin-Bereich (dort werden Server eingetragen), sonst zu den Einstellungen.
+    if ((state.settings.vpnServers || []).length) cubiq.send('nav:internal', 'settings', 'vpn');
+    else cubiq.send('nav:internal', 'admin', 'vpn');
     return;
   }
   if (e.target.closest('#vpn-check')) {

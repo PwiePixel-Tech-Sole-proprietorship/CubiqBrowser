@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Lesehilfe (Beispiel)",
+  "version": "1.0.0",
+  "description": "Größere Schrift und kürzere Zeilen auf Webseiten – mit Alt+L oder über das Popup. Beispiel-Add-on für den Cubiq Browser.",
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Lesehilfe",
+    "default_icon": "icon.png",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
