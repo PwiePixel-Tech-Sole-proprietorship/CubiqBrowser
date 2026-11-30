@@ -172,7 +172,7 @@ async function suggestions(input, isPrivate = false) {
 const internalApi = {
   'settings.get': () => data.publicSettings(),
   'settings.set': (w, key, value) => {
-    const allowed = Object.keys(data.DEFAULT_SETTINGS).filter((k) => !['vpnServers', 'vpnEnabled', 'vpnServer', 'filterListUpdated', 'filterListCount'].includes(k));
+    const allowed = Object.keys(data.DEFAULT_SETTINGS).filter((k) => !['vpnServers', 'vpnEnabled', 'vpnServer', 'filterListUpdated', 'filterListCount', 'settingsVersion'].includes(k));
     if (!allowed.includes(key)) throw new Error('not-allowed');
     data.setSetting(key, value);
     if (key === 'filterListEnabled') shield.loadList();

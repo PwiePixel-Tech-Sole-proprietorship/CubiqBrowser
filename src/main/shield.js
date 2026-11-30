@@ -12,6 +12,7 @@ const builtin = require('./blocklist');
 const events = new EventEmitter();
 const builtinSet = new Set(builtin);
 let listSet = new Set();
+let allowSet = new Set();
 const blockedPerTab = new Map(); // webContentsId -> Anzahl
 const methodPerTab = new Map(); // webContentsId -> Methode der zuletzt geladenen Hauptseite (GET/POST)
 const upgradedPerTab = new Map(); // webContentsId -> Host, der auf HTTPS umgestellt wurde
@@ -48,6 +49,10 @@ function hostOf(url) {
 
 function isListed(host) {
   let h = host;
+  // Ausnahmen der Liste („@@||rechner^“) gehen vor.
+  for (let a = host; a && allowSet.size; a = a.includes('.') ? a.slice(a.indexOf('.') + 1) : '') {
+    if (allowSet.has(a)) return false;
+  }
   while (h) {
     if (builtinSet.has(h) || listSet.has(h)) return true;
     const dot = h.indexOf('.');
@@ -209,45 +214,109 @@ function listFile() {
   return path.join(app.getPath('userData'), 'filterlist.txt');
 }
 
+// Versteht zwei übliche Formate: Hosts-Dateien („0.0.0.0 werbung.example“) und Werbeblocker-Listen, soweit sie ganze
+// Rechner sperren („||werbung.example^“) oder ausnehmen („@@||gut.example^“). Feinere Regeln werden übersprungen.
 function parseList(text) {
-  const set = new Set();
+  const block = new Set();
+  const allow = new Set();
+  const valid = (host) => host.includes('.') && host.length < 254 && /^[a-z0-9.-]+$/.test(host);
   for (let line of text.split(/\r?\n/)) {
-    line = line.replace(/#.*/, '').trim();
-    if (!line) continue;
-    const parts = line.split(/\s+/);
+    line = line.trim();
+    if (!line || line[0] === '!' || line[0] === '[' || line[0] === '#') continue;
+    const rule = /^(@@)?\|\|([a-z0-9.-]+)\^(\$third-party|\$3p|\$all|\$document)?$/i.exec(line);
+    if (rule) {
+      const host = rule[2].toLowerCase();
+      if (valid(host)) (rule[1] ? allow : block).add(host);
+      continue;
+    }
+    if (line.includes('|') || line.includes('$') || line.includes('##')) continue;
+    const parts = line.replace(/#.*/, '').trim().split(/\s+/);
+    if (!parts[0]) continue;
     const host = (parts.length > 1 ? parts[1] : parts[0]).toLowerCase();
-    if (!host || host === 'localhost' || host === '0.0.0.0' || host.endsWith('.localdomain') || !host.includes('.')) continue;
-    if (/^[a-z0-9.-]+$/.test(host)) set.add(host);
+    if (host === 'localhost' || host === '0.0.0.0' || host.endsWith('.localdomain') || host === 'broadcasthost') continue;
+    if (valid(host)) block.add(host);
   }
-  return set;
+  return { block, allow };
+}
+
+function useList(parsed) {
+  listSet = parsed.block;
+  allowSet = parsed.allow;
 }
 
 function loadList() {
   if (!data.getSettings().filterListEnabled) {
-    listSet = new Set();
+    useList({ block: new Set(), allow: new Set() });
     return 0;
   }
   try {
-    listSet = parseList(fs.readFileSync(listFile(), 'utf8'));
+    useList(parseList(fs.readFileSync(listFile(), 'utf8')));
   } catch {
-    listSet = new Set();
+    useList({ block: new Set(), allow: new Set() });
   }
   return listSet.size;
 }
 
-async function updateList(session) {
-  const url = data.getSettings().filterListUrl;
-  if (!/^https:\/\//.test(url)) throw new Error('Die Filterliste braucht eine https://-Adresse.');
-  const res = await session.fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Filterliste: HTTP ${res.status}`);
-  const text = await res.text();
-  const set = parseList(text);
-  if (set.size < 10) throw new Error('Die Filterliste sieht leer oder ungültig aus.');
-  fs.writeFileSync(listFile(), text);
-  listSet = set;
-  data.setSetting('filterListUpdated', Date.now());
-  data.setSetting('filterListCount', set.size);
-  return set.size;
+let updating = null;
+function updateList(session) {
+  if (updating) return updating;
+  updating = (async () => {
+    const url = data.getSettings().filterListUrl;
+    if (!/^https:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) throw new Error('Die Filterliste braucht eine https://-Adresse.');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60000);
+    let text;
+    try {
+      const res = await session.fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl.signal });
+      if (!res.ok) throw new Error(`Filterliste: HTTP ${res.status}`);
+      text = await res.text();
+    } finally {
+      clearTimeout(timer);
+    }
+    if (text.length > 40 * 1024 * 1024) throw new Error('Die Filterliste ist zu groß.');
+    const parsed = parseList(text);
+    if (parsed.block.size < 10) throw new Error('Die Filterliste sieht leer oder ungültig aus.');
+    fs.writeFileSync(listFile(), text);
+    if (data.getSettings().filterListEnabled) useList(parsed);
+    data.setSetting('filterListUpdated', Date.now());
+    data.setSetting('filterListCount', parsed.block.size);
+    return parsed.block.size;
+  })().finally(() => {
+    updating = null;
+  });
+  return updating;
+}
+
+// Hält die Liste von selbst aktuell: fehlt sie oder ist sie älter als drei Tage, wird sie im Hintergrund geholt.
+const LIST_MAX_AGE = 3 * 24 * 3600 * 1000;
+function autoUpdate(session) {
+  const s = data.getSettings();
+  if (!s.shield || !s.filterListEnabled) return Promise.resolve(false);
+  const missing = !fs.existsSync(listFile());
+  if (!missing && Date.now() - s.filterListUpdated < LIST_MAX_AGE) return Promise.resolve(false);
+  return updateList(session).then(
+    () => true,
+    (err) => {
+      console.error('[shield] Filterliste:', err.message);
+      return false;
+    },
+  );
+}
+
+// Werbeflächen, die nach dem Blocken leer auf der Seite stehen bleiben würden, werden ausgeblendet. Bewusst nur
+// eindeutige Kennzeichen der großen Werbenetzwerke – keine allgemeinen Namen, die auch echte Inhalte tragen.
+const COSMETIC_CSS = `
+ins.adsbygoogle, .adsbygoogle, [id^="google_ads_iframe"], [id^="google_ads_frame"], [id^="div-gpt-ad"],
+iframe[id^="aswift_"], iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"],
+iframe[src*="amazon-adsystem.com"], [data-ad-slot], [data-ad-client], [data-google-query-id], amp-ad, amp-sticky-ad,
+[id^="taboola-"], .trc_related_container, .trc_rbox_container, .OUTBRAIN, .ob-widget, [data-widget-id^="AR_"],
+[id^="criteo-"], [class^="adsbox"], [id^="adngin-"], [id^="ezoic-pub-ad"], .ezoic-ad, [id^="sas_"][id$="_container"]
+{ display: none !important; }
+`;
+
+function cosmeticCssFor(url) {
+  const host = hostOf(url);
+  return /^https?:/i.test(url) && host && shieldActiveFor(host) ? COSMETIC_CSS : '';
 }
 
 // ------------------------------------------------------------- Pro Tab
@@ -316,6 +385,8 @@ module.exports = {
   shieldActiveFor,
   loadList,
   updateList,
+  autoUpdate,
+  cosmeticCssFor,
   resetTab,
   blockedIn,
   forgetTab,

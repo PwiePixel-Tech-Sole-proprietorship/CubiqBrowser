@@ -199,6 +199,14 @@ function start() {
     }
     pendingUrls = [];
 
+    // Filterliste des Werbeblockers aktuell halten (kurz nach dem Start, danach alle sechs Stunden prüfen).
+    const refreshList = () => shield.autoUpdate(sessions.mainSession());
+    setTimeout(refreshList, 4000);
+    setInterval(refreshList, 6 * 3600 * 1000).unref();
+    data.events.on('settings', (key, value) => {
+      if ((key === 'filterListEnabled' || key === 'shield') && value) refreshList();
+    });
+
     app.on('activate', () => {
       if (!win.windows.size) win.openWindow({});
     });
