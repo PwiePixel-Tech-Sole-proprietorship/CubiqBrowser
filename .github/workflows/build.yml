@@ -1,0 +1,137 @@
+# Cubiq Browser – Prüfung und Testbuild
+#
+# Läuft bei Pull Requests und bei Pushes auf alle Branches außer main (main und Tags übernimmt release.yml).
+# Erst die schnelle Prüfung (npm run check), dann ein Windows-Testbuild mit Setup-Programm, aber ohne Release.
+# Das Setup liegt danach 7 Tage als Artefakt am Lauf (Actions → Lauf → „cubiq-windows-setup“) – zum Ausprobieren.
+
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+    inputs:
+      artifact:
+        description: 'Windows-Testbuild als Artefakt aufbewahren (3 Tage)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Ein neuer Push ersetzt den laufenden Durchgang desselben Branches bzw. Pull Requests.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_AUDIT: 'false'
+  NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+
+jobs:
+  check:
+    name: Prüfen
+    # Pull Requests aus dem eigenen Repository prüft schon der Push auf ihren Branch – nicht doppelt bauen.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      # Die Prüfung braucht keine installierten Pakete.
+      - name: Prüfen
+        run: npm run check
+
+  windows:
+    name: Windows-Testbuild
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          # npm-Cache nur mit Lockfile – ohne würde der Schritt scheitern
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+          cache-dependency-path: package-lock.json
+
+      - name: Versionen für den Electron-Cache lesen
+        id: versions
+        run: |
+          key="$(node -p "const d = require('./package.json').devDependencies || {}; (d.electron || 'x') + '-' + (d['electron-builder'] || 'x')" | tr -c 'A-Za-z0-9._-' '_')"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Electron-Downloads zwischenspeichern
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ steps.versions.outputs.key }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
+      - name: Pakete installieren
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      # Derselbe Bau wie beim Release (Setup-Programm), nur ohne Signatur und ohne Veröffentlichung.
+      - name: Testbuild
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx --no-install electron-builder --win nsis --x64 --publish never
+
+      - name: Ergebnis prüfen
+        run: |
+          if [ ! -f "dist/win-unpacked/Cubiq Browser.exe" ]; then
+            echo "::error::dist/win-unpacked/Cubiq Browser.exe wurde nicht gebaut."
+            exit 1
+          fi
+          if ! ls dist/CubiqBrowser-Setup-*.exe >/dev/null 2>&1; then
+            echo "::error::Das Setup-Programm (dist/CubiqBrowser-Setup-*.exe) wurde nicht gebaut."
+            exit 1
+          fi
+          ls -lh dist/*.exe
+
+      - name: Setup aufbewahren
+        uses: actions/upload-artifact@v7
+        with:
+          name: cubiq-windows-setup
+          path: dist/CubiqBrowser-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Testbuild aufbewahren
+        if: github.event_name == 'workflow_dispatch' && inputs.artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: cubiq-windows-testbuild
+          path: dist/win-unpacked
+          if-no-files-found: error
+          retention-days: 3

@@ -1,8 +1,35 @@
+# Abhängigkeiten
 node_modules/
+server/node_modules/
+
+# Gebaute Programme und Zwischenstände
 dist/
+release/
+*.tgz
+*.tsbuildinfo
+.cache/
+
+# Protokolle
 *.log
+npm-debug.log*
+
+# Betriebssystem
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Editoren
+.idea/
+.vscode/
+*.swp
+*~
+
+# Zugangsdaten und Zertifikate – gehören nie ins Repository
 .env
+.env.*
+!.env.example
 server/.env
-server/node_modules/
+*.pfx
+*.p12
+*.pem
+*.key

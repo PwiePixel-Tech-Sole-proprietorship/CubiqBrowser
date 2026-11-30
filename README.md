@@ -1,1 +1,271 @@
-# CubiqBrowser
+# Cubiq Browser
+
+Der **Cubiq Browser** von [Cubiq Studio](https://cubiq.studio) ist ein Browser auf Chromium-Basis (über Electron):
+einfach, schnell, privat – im selben Design wie cubiq.studio und der Cubiq Launcher. Er ist kostenlos, braucht kein
+Konto und schickt keine Telemetrie. Eingebaut sind **Cubiq Shield** (Tracker- und Werbe-Blocker) und **Cubiq VPN**
+(ein Tunnel zu deinem eigenen Server). Die Oberfläche gibt es auf Deutsch und Englisch.
+
+| Ordner / Datei | Inhalt |
+|---|---|
+| [`src/main/`](src/main) | Hauptprozess: Fenster und Tabs (`window.js`), Sitzungen und interne Seiten (`sessions.js`), Cubiq Shield (`shield.js`, `blocklist.js`), Cubiq VPN (`vpn.js`), Downloads, Tastenkürzel, Daten (`data.js`, `store.js`) |
+| [`src/ui/`](src/ui) | Oberfläche des Fensters: Tabs, Adressleiste, Lesezeichenleiste, Menüs |
+| [`src/pages/`](src/pages) | Interne Seiten (`cubiq://newtab`, `settings`, `history`, `bookmarks`, `downloads`, `error`), unter `res/` Design, Symbole und Schrift |
+| [`src/preload/`](src/preload), [`src/shared/`](src/shared) | Brücke zwischen Seiten und Hauptprozess; Texte auf Deutsch und Englisch (`i18n.js`), Suchmaschinen (`engines.js`) |
+| [`server/`](server) | Cubiq-VPN-Server (`server.mjs`, Node mit dem Paket `ws`), Dockerfile, Compose-Dateien, Caddy-Vorlage und der Installer [`install.sh`](server/install.sh) |
+| [`build/`](build) | Programm-Symbol und Zusätze für das Windows-Setup (`installer.nsh`) |
+| [`scripts/check.js`](scripts/check.js) | Prüfung für `npm run check` – läuft auch in GitHub Actions |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml), [`docs/RELEASE.md`](docs/RELEASE.md) | Baut die Windows-Programme und erstellt das GitHub-Release |
+
+## Funktionen
+
+- **Tabs:** per Ziehen umsortieren, duplizieren, stummschalten, geschlossene Tabs wieder öffnen (die letzten 25 je
+  Fenster), „Andere Tabs schließen“ und „Tabs rechts schließen“.
+- **Adressleiste:** Adresse oder Suche in einem Feld, Vorschläge aus Lesezeichen und Verlauf und – wenn eingeschaltet –
+  von der Suchmaschine. Zur Wahl stehen DuckDuckGo (Vorgabe), Startpage, Brave Search, Google, Bing und Ecosia.
+- **Lesezeichen** mit Lesezeichenleiste, **Verlauf** (durchsuchbar) und **Downloads** (pausieren, fortsetzen,
+  abbrechen, im Ordner anzeigen) – jeweils mit eigener Seite.
+- **Startseite** mit Suche und eigenen Kacheln; beim Start wahlweise neuer Tab, letzte Sitzung oder eine feste Seite.
+- **Private Fenster:** eigene Sitzung nur im Arbeitsspeicher, kein Verlauf; Cookies und Website-Daten sind weg, sobald
+  das Fenster zu ist.
+- **Suche auf der Seite, Zoom, Vollbild, Drucken, Bild-im-Bild, Seitenquelltext, Entwicklerwerkzeuge.**
+- **Berechtigungen** (Kamera, Mikrofon, Standort, Benachrichtigungen …) nur auf Nachfrage; die Antwort gilt, bis der
+  Browser beendet wird.
+- **Browserdaten löschen** (Verlauf, Cookies und Website-Daten, Cache) für einen Zeitraum oder bei jedem Beenden.
+- **Cubiq Shield** und **Cubiq VPN** – siehe unten.
+
+### Tastenkürzel
+
+Auf dem Mac gilt `Cmd` statt `Strg`.
+
+| Tasten | Wirkung |
+|---|---|
+| `Strg+T` · `Strg+W` · `Strg+Umschalt+T` | Neuer Tab · Tab schließen · geschlossenen Tab wieder öffnen |
+| `Strg+Tab` · `Strg+Umschalt+Tab` · `Strg+1` … `Strg+9` | Nächster · vorheriger Tab · Tab 1 bis 8, `9` = letzter |
+| `Strg+N` · `Strg+Umschalt+N` | Neues Fenster · neues privates Fenster |
+| `Strg+L` (auch `F6`, `Alt+D`) · `Strg+K` | Adressleiste · Suche in der Adressleiste |
+| `Alt+←` · `Alt+→` · `Alt+Pos1` | Zurück · vor · Startseite |
+| `Strg+R` / `F5` · `Strg+Umschalt+R` | Neu laden · neu laden ohne Cache |
+| `Strg+F` · `Strg+G` / `F3` | Auf der Seite suchen · nächster Treffer (mit `Umschalt` der vorherige) |
+| `Strg+D` · `Strg+Umschalt+B` · `Strg+Umschalt+O` | Lesezeichen setzen · Lesezeichenleiste ein/aus · Lesezeichen-Seite |
+| `Strg+H` · `Strg+J` · `Strg+,` | Verlauf (Mac: `Cmd+Y`) · Downloads · Einstellungen |
+| `Strg++` · `Strg+-` · `Strg+0` | Zoom größer · kleiner · zurücksetzen |
+| `F11` · `Strg+P` · `Strg+Umschalt+M` | Vollbild · Drucken · Tab stummschalten |
+| `Strg+U` · `F12` / `Strg+Umschalt+I` | Seitenquelltext · Entwicklerwerkzeuge |
+
+Alle Kürzel stehen in [`src/main/shortcuts.js`](src/main/shortcuts.js).
+
+## Cubiq Shield
+
+Das Schild-Symbol in der Adressleiste. Cubiq Shield
+
+- **blockt Anfragen an bekannte Werbe- und Tracking-Dienste** – nach einer eingebauten Liste
+  ([`src/main/blocklist.js`](src/main/blocklist.js)), Subdomains inklusive. Geblockt werden nur Anfragen, die eine Seite
+  an fremde Dienste schickt, nie die Seite selbst;
+- kann zusätzlich eine **Filterliste im Hosts-Format** verwenden (Vorgabe: die Liste von StevenBlack). Sie wird nur
+  geladen, wenn du sie einschaltest, die Adresse änderst oder auf „Jetzt aktualisieren“ klickst – nie von selbst;
+- **blockt Drittanbieter-Cookies** (eingebettete fremde Anbieter können keine Cookies setzen oder lesen);
+- lädt Seiten **nur verschlüsselt (HTTPS-Only)** – kann eine Seite das nicht, erscheint ein Hinweis, und du kannst für
+  sie eine Ausnahme erlauben;
+- sendet **Global Privacy Control** (und „Do Not Track“) mit jeder Anfrage.
+
+Funktioniert eine Seite nicht richtig, lässt sich Shield über das Schild-Symbol für genau diese Seite ausschalten.
+Jeder Punkt hat in den Einstellungen einen eigenen Schalter. Shield arbeitet mit Listen von Rechnernamen, nicht mit
+Regeln für einzelne Seitenelemente – Werbung, die eine Seite selbst ausliefert, bleibt sichtbar.
+
+## Cubiq VPN
+
+### Was es ist
+
+Cubiq VPN verbindet den Browser mit **deinem eigenen Server**. Ist es eingeschaltet, schickt der Browser seinen
+gesamten Verkehr an einen kleinen Proxy auf dem eigenen Gerät; der packt jede Verbindung in einen verschlüsselten
+WebSocket-Tunnel (`wss://`) zum Cubiq-VPN-Server, und erst der Server baut die Verbindung zur Webseite auf.
+
+```
+ Cubiq Browser ──▶ lokaler Proxy ══════ wss://-Tunnel (TLS) ══════▶ Cubiq-VPN-Server ──▶ Webseite
+                   127.0.0.1                                        dein KVM-Server      sieht die IP
+                   (nur dieser Browser)                                                  des Servers
+```
+
+- **Webseiten sehen die IP-Adresse des Servers**, nicht deine. Dein Internetanbieter sieht nur eine verschlüsselte
+  Verbindung zu deinem Server.
+- **DNS läuft über den Server:** Der Browser löst Namen im VPN-Betrieb nicht selbst auf.
+- **Kill-Switch:** Fällt der Tunnel aus, geht nichts am Tunnel vorbei – Seiten laden nicht, bis er wieder steht. Der
+  Browser verbindet sich von selbst neu.
+- **WebRTC** gibt die echte IP nicht preis: Mit VPN ist UDP am Tunnel vorbei abgeschaltet.
+- Auch Suchvorschläge, das Laden der Filterliste und die IP-Prüfung gehen durch den Tunnel.
+- Der Zugangsschlüssel wird vor dem Speichern geprüft; die Server-Adresse muss `wss://` sein (unverschlüsselt nur zu
+  Testzwecken im eigenen Netz).
+
+### Was es nicht ist
+
+- **Kein systemweites VPN.** Getunnelt wird nur der Cubiq Browser. Andere Programme, Spiele und das Betriebssystem
+  gehen weiter direkt ins Netz.
+- **Kein Anonymisierungsdienst.** Du hast den Server gemietet – seine IP-Adresse ist dir über den Anbieter
+  zuordenbar, und der Anbieter sieht den Verkehr des Servers. Cubiq VPN ändert deinen sichtbaren Standort und schützt
+  die Strecke bis zum Server (z. B. in fremden WLANs), mehr nicht. Gegen Cookies, Anmeldungen und Fingerprinting hilft
+  kein VPN.
+- **Nur TCP/HTTP(S).** Kein QUIC (HTTP/3) und kein sonstiges UDP. Video-Anrufe im Browser, die auf UDP angewiesen sind,
+  können mit VPN schlechter oder gar nicht funktionieren.
+- **Nicht für Geräte im eigenen Netz:** Adressen im lokalen Netzwerk (Router, `localhost`, `192.168.…`) erreicht der
+  Browser weiter direkt.
+- **Du bist der Betreiber.** Für den Verkehr, der über deinen Server läuft, bist du verantwortlich – gib
+  Zugangsschlüssel nur an Menschen, denen du vertraust.
+
+Der Server sieht technisch, zu welchen Rechnernamen sich der Browser verbindet (bei `https://` nicht die Inhalte). Er
+schreibt **keine Ziele mit** – festgehalten werden nur Anmeldungen (Name des Schlüssels, IP-Adresse des Browsers) und
+Fehler. Läuft der Server hinter einem Cloudflare-Tunnel, endet die TLS-Verbindung des Tunnels bei Cloudflare.
+
+Zum Schutz des Servers: Zugangsschlüssel liegen dort nur als SHA-256-Prüfsumme, nach fünf falschen Schlüsseln ist eine
+IP-Adresse zehn Minuten gesperrt, Ziele im internen Netz des Servers sind nicht erreichbar, und die Mail-Ports
+(25, 465, 587, 2525) sind gegen Spam-Versand gesperrt. Je Schlüssel können acht Browser gleichzeitig verbunden sein.
+
+## Server einrichten (KVM)
+
+Voraussetzungen:
+
+- ein eigener KVM-Server mit root-Zugang und öffentlicher IPv4-Adresse, Debian 11/12/13 oder Ubuntu 22.04/24.04
+  (512 MB Arbeitsspeicher und etwa 3 GB freier Speicherplatz reichen);
+- die Ports 80 und 443 sind frei (kein anderer Webserver);
+- am besten eine eigene Domain, deren A-Eintrag auf den Server zeigt (z. B. `vpn.example.com`) – ohne Domain geht es
+  auch, dann benutzt das Skript eine `sslip.io`-Adresse aus der IP des Servers.
+
+Auf dem Server:
+
+```bash
+curl -fsSL -o install.sh \
+  https://raw.githubusercontent.com/PwiePixel-Tech-Sole-proprietorship/CubiqBrowser/main/server/install.sh
+sudo bash install.sh
+```
+
+Solange das Repository privat ist, braucht es einen GitHub-Token (github.com → Settings → Developer settings →
+Fine-grained tokens, nur für dieses Repository, Permissions: Contents → Read-only): beim `curl` als
+`-H "Authorization: token <GITHUB_TOKEN>"` mitgeben; das Skript fragt ihn danach einmal ab und hebt ihn für die
+Updates auf.
+
+Das Skript
+
+1. prüft das System und installiert, was fehlt (Docker aus dem offiziellen Docker-Repository, git, curl);
+2. holt den Code nach `/opt/cubiq/CubiqBrowser`;
+3. fragt nach der Adresse und richtet **TLS** ein – auf einem von drei Wegen, den es selbst wählt:
+   - **Cloudflare-Tunnel:** Läuft auf dem Server schon der Tunnel der Cubiq-Launcher-Website, hängt sich der VPN-Server
+     dort an (keine offenen Ports);
+   - **eigene Domain oder sslip.io-Adresse:** Caddy holt und erneuert ein Let's-Encrypt-Zertifikat (Ports 80/443);
+   - **vorhandener Webserver:** Sind 80/443 schon belegt, lauscht der VPN-Server nur auf `127.0.0.1:8090`, und dein
+     Webserver reicht `/tunnel` (WebSocket) und `/health` dorthin durch;
+4. gibt die Ports 80 und 443 frei, wenn die Firewall `ufw` aktiv ist und Caddy sie braucht – ist keine Firewall
+   aktiv, bietet es bei der ersten Einrichtung an, sie einzuschalten (SSH bleibt erreichbar);
+5. baut und startet den Server im Container (ohne Root-Rechte, nur lesbares Dateisystem) und prüft, ob er von außen
+   erreichbar ist;
+6. richtet den Befehl `cubiq-vpn` und tägliche automatische Updates ein;
+7. legt den **ersten Zugangsschlüssel** an und zeigt am Ende Adresse (`wss://<Adresse>/tunnel`) und Schlüssel. Der
+   Schlüssel ist nur dieses eine Mal zu sehen – gleich kopieren.
+
+Das Skript lässt sich jederzeit erneut starten; es aktualisiert dann die vorhandene Einrichtung. Ohne Terminal
+(z. B. cloud-init) fragt es nichts und nimmt Umgebungsvariablen wie `CUBIQ_VPN_DOMAIN` und `CUBIQ_VPN_EMAIL` – alle
+stehen in [`server/.env.example`](server/.env.example).
+
+### Betrieb
+
+```bash
+sudo cubiq-vpn status        # Zustand, Adresse, nächster Update-Lauf
+sudo cubiq-vpn update        # neuen Stand holen, bei Änderungen neu bauen
+sudo cubiq-vpn restart       # Container neu starten
+sudo cubiq-vpn logs          # Meldungen ansehen (auch: logs caddy)
+sudo cubiq-vpn reconfigure   # Adresse/Domain neu festlegen
+sudo cubiq-vpn uninstall     # entfernen (fragt nach; Daten nur auf zweite Rückfrage)
+```
+
+Die Einstellungen des Servers stehen in `/opt/cubiq/cubiq-vpn.env`, das Protokoll der automatischen Updates in
+`/opt/cubiq/cubiq-vpn-update.log`.
+
+### Schlüssel verwalten
+
+Jedes Gerät bzw. jede Person bekommt am besten einen eigenen Schlüssel:
+
+```bash
+sudo cubiq-vpn token add <Name>      # neuen Schlüssel anlegen (wird einmal angezeigt)
+sudo cubiq-vpn token list            # Namen aller Schlüssel
+sudo cubiq-vpn token remove <Name>   # Schlüssel löschen
+```
+
+Nach dem Löschen werden Browser mit diesem Schlüssel innerhalb einer halben Minute getrennt.
+
+### Im Browser eintragen
+
+Einstellungen (`Strg+,`) → **Cubiq VPN** → **Server hinzufügen**: Adresse (z. B. `vpn.example.com` – `wss://` wird
+ergänzt) und Zugangsschlüssel eintragen. Der Browser prüft beides und speichert den Server erst, wenn die Verbindung
+klappt. Ein- und ausschalten lässt sich das VPN danach über die VPN-Schaltfläche neben der Adressleiste; „Meine IP
+prüfen“ zeigt, welche Adresse Webseiten gerade sehen. Es lassen sich mehrere Server eintragen, und auf Wunsch
+verbindet sich das VPN schon beim Start.
+
+## Entwickeln
+
+Voraussetzung: Node.js 22.12 oder neuer. Kein Build-Schritt, keine Frameworks – der Code läuft so, wie er im
+Repository steht.
+
+```bash
+npm install        # Electron, electron-builder und ws
+npm start          # Browser starten
+npm run check      # schnelle Prüfung ohne Browser-Start: Syntax, Verweise, Texte (DE/EN), Symbole
+npm run dist:win   # Windows-Setup und portable .exe nach dist/
+```
+
+`npm run dist:win` läuft am einfachsten unter Windows (unter Linux braucht electron-builder dafür Wine); für Linux
+und macOS gibt es `npm run dist:linux` und `npm run dist:mac`. Den VPN-Server zum Ausprobieren ohne Installer:
+
+```bash
+cd server && docker compose up -d --build
+docker compose exec cubiq-vpn node server.mjs token add test
+```
+
+Er lauscht dann auf `127.0.0.1:8090`; im Browser als `ws://127.0.0.1:8090` eintragen.
+
+## Releases
+
+Bei jeder neuen Version baut GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) die
+Windows-Programme – `CubiqBrowser-Setup-<Version>.exe` (Installer) und `CubiqBrowser-Portable-<Version>.exe` (ohne
+Installation) – und erstellt daraus das GitHub-Release. Wie eine neue Version entsteht, steht in
+[`docs/RELEASE.md`](docs/RELEASE.md).
+
+Die `.exe` ist **nicht signiert**. Windows SmartScreen meldet deshalb beim ersten Start „Der Computer wurde durch
+Windows geschützt“ – über „Weitere Informationen“ → „Trotzdem ausführen“ geht es weiter. Lade den Browser nur von der
+Release-Seite dieses Repositorys.
+
+## Datenschutz
+
+**Bleibt auf dem Gerät** – im Benutzerordner der App (Windows: `%APPDATA%\Cubiq Browser`, Linux:
+`~/.config/Cubiq Browser`, macOS: `~/Library/Application Support/Cubiq Browser`):
+
+- Einstellungen, Lesezeichen, Verlauf (höchstens 15 000 Einträge), Kacheln der Startseite, Download-Liste, die letzte
+  Sitzung (offene Tabs) und der Zähler geblockter Anfragen – als einfache JSON-Dateien;
+- Cookies, Website-Daten und Cache der besuchten Seiten (das Chromium-Profil);
+- VPN-Server mit Zugangsschlüssel. Der Schlüssel wird über den Schlüsselbund des Systems verschlüsselt (Windows DPAPI,
+  macOS-Schlüsselbund, unter Linux der Schlüsselbund der Arbeitsumgebung). Gibt es keinen, liegt er unverschlüsselt in
+  der Einstellungsdatei.
+
+Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisierung und keine Telemetrie.
+
+**Geht ins Netz** – außer den Seiten, die du selbst aufrufst:
+
+- **Suchvorschläge:** Was du in die Adressleiste tippst, geht an die gewählte Suchmaschine. Abschaltbar unter
+  Einstellungen → Suche; dann kommen Vorschläge nur aus Verlauf und Lesezeichen.
+- **Zusatz-Filterliste:** nur wenn eingeschaltet, und nur beim Einschalten oder auf Knopfdruck – ein Abruf der
+  eingetragenen Adresse (Vorgabe: `raw.githubusercontent.com`).
+- **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
+- **DNS-over-HTTPS:** Chromium läuft im Modus „automatic“ – Namen werden verschlüsselt über Quad9
+  (`dns.quad9.net`) bzw. Cloudflare (`cloudflare-dns.com`) aufgelöst, sonst über das DNS des Systems. Mit Cubiq VPN
+  löst stattdessen der VPN-Server die Namen auf.
+- **Rechtschreibprüfung:** Chromium lädt die Wörterbücher (Deutsch, Englisch) unter Windows und Linux einmalig von
+  einem Google-Server.
+- **Cubiq VPN:** die Verbindung zu deinem eigenen Server.
+
+Der Browser sucht nicht von selbst nach Updates – neue Versionen gibt es auf der Release-Seite.
+
+## Lizenz und Autor
+
+© PwiePixel · [Cubiq Studio](https://cubiq.studio) – Kontakt: github@pixelcst.tech. Alle Rechte vorbehalten, sofern
+nicht anders angegeben.
+
+Der Browser enthält Bestandteile anderer: Electron und Chromium, das Paket `ws` (MIT) und die Schrift Inter
+(SIL Open Font License 1.1, siehe [`src/pages/res/OFL-Inter.txt`](src/pages/res/OFL-Inter.txt)) – sie liegt im
+Programm selbst, keine Google Fonts. Einzelheiten stehen in [`LICENSE-HINWEISE.md`](LICENSE-HINWEISE.md).

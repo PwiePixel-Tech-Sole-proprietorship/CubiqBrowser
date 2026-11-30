@@ -18,7 +18,8 @@
 #   tunnel  Der Cloudflare-Tunnel der Launcher-Website läuft auf demselben Server: dort anhängen, keine offenen Ports.
 #   caddy   Eigene Domain zeigt auf den Server: Caddy holt ein Let's-Encrypt-Zertifikat (Ports 80/443).
 #           Ohne Domain wird aus der öffentlichen IP eine sslip.io-Adresse abgeleitet (z. B. 203-0-113-5.sslip.io).
-#   proxy   Nur wenn 80/443 schon belegt sind: der Server lauscht auf 127.0.0.1:8090, TLS macht der vorhandene Webserver.
+#   proxy   Nur wenn 80/443 schon belegt sind: der Server lauscht auf 127.0.0.1:8090, TLS macht der vorhandene
+#           Webserver.
 #
 # Autor: PwiePixel <github@pixelcst.tech> – Cubiq Studio, https://cubiq.studio
 
@@ -217,7 +218,8 @@ detect_public_ip() {
     return 0
   fi
   # Zuerst die eigene Netzwerkkarte fragen – bei den meisten KVM-Servern liegt die öffentliche Adresse direkt an.
-  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }' || true)
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null |
+    awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }' || true)
   if is_ipv4 "$ip" && ! is_private_ipv4 "$ip"; then
     PUBLIC_IP=$ip
     return 0
@@ -323,7 +325,7 @@ check_system() {
     debian:11 | debian:12 | debian:13 | ubuntu:22.04 | ubuntu:24.04) ;;
     debian:* | ubuntu:*)
       if [ "${CUBIQ_VPN_FORCE:-0}" != 1 ]; then
-        die "$OS_NAME wird nicht unterstützt (Debian 11/12/13, Ubuntu 22.04/24.04). Trotzdem versuchen: CUBIQ_VPN_FORCE=1"
+        die "$OS_NAME wird nicht unterstützt (Debian 11/12/13, Ubuntu 22.04/24.04). Trotzdem: CUBIQ_VPN_FORCE=1"
       fi
       warn "$OS_NAME ist nicht getestet – es wird trotzdem fortgefahren (CUBIQ_VPN_FORCE=1)."
       ;;
@@ -347,7 +349,9 @@ check_system() {
   esac
   virt=$(systemd-detect-virt 2>/dev/null || true)
   case "$virt" in
-    openvz | lxc | lxc-libvirt) warn "Dieser Server ist ein Container ($virt), kein KVM-Server – Docker läuft dort oft nicht." ;;
+    openvz | lxc | lxc-libvirt)
+      warn "Dieser Server ist ein Container ($virt), kein KVM-Server – Docker läuft dort oft nicht."
+      ;;
   esac
 }
 
@@ -448,7 +452,8 @@ install_docker() {
 # Das GitHub-Token steht nur in $TOKEN_FILE (chmod 600). Git bekommt es über einen Helfer, der die Datei erst im
 # Moment der Anmeldung liest – es steht so weder in .git/config noch in der Prozessliste noch in einer Ausgabe.
 # shellcheck disable=SC2016
-GIT_HELPER='!f() { test "$1" = get && printf "username=x-access-token\npassword=%s\n" "$(cat "$CUBIQ_TOKEN_FILE")"; }; f'
+GIT_HELPER='!f() { test "$1" = get && printf "username=x-access-token\npassword=%s\n" "$(cat "$CUBIQ_TOKEN_FILE")"; }'
+GIT_HELPER+='; f'
 
 git_remote() {
   local args=(-c credential.helper=)
@@ -482,7 +487,7 @@ fetch_code() {
   until git_remote -C "$SRC" fetch -q --depth 1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>"$err"; do
     attempt=$((attempt + 1))
     if grep -qi "couldn't find remote ref" "$err"; then die "Den Zweig „$BRANCH“ gibt es im Repository nicht."; fi
-    if ! grep -qiE 'authentication failed|could not read username|terminal prompts disabled|not found|403|401' "$err"; then
+    if ! grep -qiE 'authentication failed|could not read username|prompts disabled|not found|403|401' "$err"; then
       sed 's/^/    /' "$err" >&2
       die "Der Code ließ sich nicht holen (Netzwerk? github.com erreichbar?)."
     fi
@@ -491,9 +496,11 @@ fetch_code() {
       env_token=''
       continue
     fi
-    if [ -s "$TOKEN_FILE" ]; then warn "Das gespeicherte GitHub-Token wird nicht angenommen (abgelaufen oder ohne Zugriff?)."; fi
+    if [ -s "$TOKEN_FILE" ]; then
+      warn "Das gespeicherte GitHub-Token wird nicht angenommen (abgelaufen oder ohne Zugriff?)."
+    fi
     if [ "$INTERACTIVE" != 1 ] || [ "$attempt" -gt 3 ]; then
-      die "Das Repository ist privat – ein GitHub-Token wird gebraucht (CUBIQ_GITHUB_TOKEN=… oder Datei $TOKEN_FILE, chmod 600)."
+      die "Das Repository ist privat – ein GitHub-Token wird gebraucht (CUBIQ_GITHUB_TOKEN=… oder Datei $TOKEN_FILE)."
     fi
     warn "Das Repository ist privat – ein GitHub-Token wird gebraucht."
     note "GitHub → Settings → Developer settings → Fine-grained tokens: nur das Repository CubiqBrowser,"
@@ -505,7 +512,7 @@ fetch_code() {
 
   git -C "$SRC" checkout -q -f -B "$BRANCH" "refs/remotes/origin/$BRANCH"
   for token in docker-compose.yml docker-compose.caddy.yml docker-compose.tunnel.yml Caddyfile.template Dockerfile; do
-    [ -f "$SRC/server/$token" ] || die "Im Zweig „$BRANCH“ fehlt server/$token – ist das der richtige Zweig (CUBIQ_BRANCH)?"
+    [ -f "$SRC/server/$token" ] || die "Im Zweig „$BRANCH“ fehlt server/$token – der richtige Zweig (CUBIQ_BRANCH)?"
   done
   if [ -f "$SRC/server/install.sh" ]; then chmod +x "$SRC/server/install.sh"; fi
 }
@@ -518,7 +525,7 @@ reexec_if_newer() {
   if [ -n "$SELF_SUM" ] && [ "$sum" = "$SELF_SUM" ]; then return 0; fi
   rm -rf "$TMP"
   export CUBIQ_VPN_REEXEC=1
-  exec bash "$new" "${ARGS[@]}"
+  exec bash "$new" ${ARGS[@]+"${ARGS[@]}"}
 }
 
 # ------------------------------------------------------------------ Compose
@@ -609,7 +616,7 @@ require_web_ports() {
   busy=$(web_ports_busy)
   if [ -z "$busy" ]; then return 0; fi
   warn "Belegt: Port $busy. Caddy braucht 80 und 443 für das Zertifikat."
-  die "Bitte den anderen Webserver stoppen (z. B. systemctl disable --now nginx) oder mit CUBIQ_VPN_MODE=proxy einrichten."
+  die "Den anderen Webserver stoppen (z. B. systemctl disable --now nginx) oder mit CUBIQ_VPN_MODE=proxy einrichten."
 }
 
 require_local_port() {
@@ -617,7 +624,7 @@ require_local_port() {
   if container_running "$VPN_CONTAINER"; then return 0; fi
   lines=$(port_listeners "$LOCAL_PORT")
   if [ -n "$lines" ]; then
-    die "Port 127.0.0.1:$LOCAL_PORT ist belegt ($(printf '%s\n' "$lines" | port_programs)) – der VPN-Server braucht ihn."
+    die "Port 127.0.0.1:$LOCAL_PORT ist belegt ($(printf '%s\n' "$lines" | port_programs)) – der Server braucht ihn."
   fi
 }
 
@@ -646,7 +653,8 @@ choose_mode() {
   warn "Belegt: Port $busy. Dort kann Caddy kein Zertifikat holen."
   note "Entweder den anderen Webserver stoppen und neu starten – oder ihn selbst als TLS-Proxy benutzen:"
   note "er reicht dann /tunnel (WebSocket) und /health an http://127.0.0.1:$LOCAL_PORT weiter und setzt X-Real-IP."
-  if [ "$INTERACTIVE" = 1 ] && confirm "Ohne eigenes TLS einrichten (nur 127.0.0.1:$LOCAL_PORT, dein Webserver davor)?" n; then
+  if [ "$INTERACTIVE" = 1 ] &&
+    confirm "Ohne eigenes TLS einrichten (nur 127.0.0.1:$LOCAL_PORT, dein Webserver davor)?" n; then
     MODE=proxy
     return 0
   fi
@@ -717,7 +725,7 @@ choose_caddy_host() {
     fi
     if [ -z "$input" ]; then
       if [ -z "$sslip" ]; then
-        die "Die öffentliche IPv4 dieses Servers ließ sich nicht ermitteln. Mit CUBIQ_VPN_PUBLIC_IP=… oder CUBIQ_VPN_DOMAIN=… starten."
+        die "Die öffentliche IPv4 dieses Servers ist unbekannt – CUBIQ_VPN_PUBLIC_IP=… oder CUBIQ_VPN_DOMAIN=… setzen."
       fi
       VHOST=$sslip
       say "Keine eigene Domain – benutzt wird $VHOST (zeigt von selbst auf die IP dieses Servers)."
@@ -911,7 +919,8 @@ start_stack() {
     note "Kein neuer Stand – es wird nichts neu gebaut."
   fi
   if [ "$MODE" = caddy ]; then
-    run_quiet compose pull -q caddy || warn "Das Caddy-Image ließ sich nicht aktualisieren – das vorhandene wird benutzt."
+    run_quiet compose pull -q caddy ||
+      warn "Das Caddy-Image ließ sich nicht aktualisieren – das vorhandene wird benutzt."
   fi
 
   say "Container werden gestartet …"
@@ -927,9 +936,13 @@ start_stack() {
   fi
 
   new=$(docker inspect -f '{{.Image}}' "$VPN_CONTAINER" 2>/dev/null || true)
-  if [ -n "$old_vpn" ] && [ -n "$new" ] && [ "$old_vpn" != "$new" ]; then docker image rm "$old_vpn" >/dev/null 2>&1 || true; fi
+  if [ -n "$old_vpn" ] && [ -n "$new" ] && [ "$old_vpn" != "$new" ]; then
+    docker image rm "$old_vpn" >/dev/null 2>&1 || true
+  fi
   new=$(docker inspect -f '{{.Image}}' "$CADDY_CONTAINER" 2>/dev/null || true)
-  if [ -n "$old_caddy" ] && [ "$old_caddy" != "$new" ]; then docker image rm "$old_caddy" >/dev/null 2>&1 || true; fi
+  if [ -n "$old_caddy" ] && [ "$old_caddy" != "$new" ]; then
+    docker image rm "$old_caddy" >/dev/null 2>&1 || true
+  fi
   docker image prune -f --filter "label=com.docker.compose.project=$PROJECT" >/dev/null 2>&1 || true
 }
 
@@ -944,13 +957,14 @@ wait_healthy() {
   done
 }
 
-# ------------------------------------------------------------------ Weg „tunnel“: Cloudflare-Tunnel der Launcher-Website
+# ------------------------------------------------------------------ Weg „tunnel“ (Cloudflare, Launcher-Website)
 
 # Die drei folgenden Helfer lesen die config.yml von cloudflared von stdin.
 ingress_has_host() {
   CUBIQ_HOST=$1 awk '
     { a = $2; b = $3; gsub(/["\047]/, "", a); gsub(/["\047]/, "", b) }
-    ($1 == "hostname:" && a == ENVIRON["CUBIQ_HOST"]) || ($1 == "-" && $2 == "hostname:" && b == ENVIRON["CUBIQ_HOST"]) { found = 1 }
+    BEGIN { host = ENVIRON["CUBIQ_HOST"] }
+    ($1 == "hostname:" && a == host) || ($1 == "-" && $2 == "hostname:" && b == host) { found = 1 }
     END { exit !found }'
 }
 
@@ -1061,13 +1075,14 @@ explain_unreachable() {
   case "$MODE" in
     caddy)
       detect_public_ip
-      ips=$(resolve_ipv4 "$VHOST" | tr '\n' ' ')
+      ips=$(resolve_ipv4 "$VHOST" | tr '\n' ' ' | sed 's/ $//')
       note "- Firewall beim Anbieter (Cloud-Firewall, Sicherheitsgruppe): 80/tcp und 443/tcp müssen offen sein."
-      note "- DNS: $VHOST zeigt auf ${ips:-nichts}– dieser Server hat ${PUBLIC_IP:-eine unbekannte IP}."
+      note "- DNS: $VHOST zeigt auf ${ips:-nichts} – dieser Server hat ${PUBLIC_IP:-eine unbekannte IP}."
       note "- Cloudflare-Proxy (orange Wolke) ist eingeschaltet – für diesen Eintrag auf „Nur DNS“ stellen."
       note "- Let's Encrypt hat das Zertifikat noch nicht ausgestellt (Mengenbegrenzung, bei sslip.io häufiger)."
       note "Caddy versucht es von selbst weiter. Später prüfen: cubiq-vpn status – Meldungen: cubiq-vpn logs caddy"
-      errors=$(compose logs --no-color --tail 200 caddy 2>/dev/null </dev/null | grep -i '"level":"error"' | tail -n 3 | cut -c1-400 || true)
+      errors=$(compose logs --no-color --tail 200 caddy 2>/dev/null </dev/null |
+        grep -i '"level":"error"' | tail -n 3 | cut -c1-400 || true)
       if [ -n "$errors" ]; then
         note "Letzte Fehlermeldungen von Caddy:"
         printf '%s\n' "$errors" | sed 's/^/      /'
@@ -1134,7 +1149,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-Environment=CUBIQ_VPN_AUTO=1 CUBIQ_VPN_NONINTERACTIVE=1
+Environment=HOME=/root CUBIQ_VPN_AUTO=1 CUBIQ_VPN_NONINTERACTIVE=1
 ExecStart=/bin/bash $SRC/server/install.sh update
 Nice=10
 TimeoutStartSec=1800
@@ -1239,7 +1254,8 @@ cmd_setup() {
   setup_firewall
   write_override
   start_stack
-  wait_healthy 90 || show_logs_and_die "Der VPN-Server antwortet nicht auf 127.0.0.1:$LOCAL_PORT (Ausgabe oben, mehr: cubiq-vpn logs)."
+  wait_healthy 90 ||
+    show_logs_and_die "Der VPN-Server antwortet nicht auf 127.0.0.1:$LOCAL_PORT (Ausgabe oben, mehr: cubiq-vpn logs)."
   if [ "$MODE" = tunnel ]; then tunnel_route; fi
   install_link
   install_timer
@@ -1278,7 +1294,11 @@ cmd_status() {
   printf '  Stand:    %s (Zweig %s)\n\n' "$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || printf '?')" "$BRANCH"
   compose ps </dev/null || true
   printf '\n'
-  if wait_healthy 0; then say "Der Server antwortet lokal (127.0.0.1:$LOCAL_PORT)."; else warn "Der Server antwortet lokal nicht – cubiq-vpn logs"; fi
+  if wait_healthy 0; then
+    say "Der Server antwortet lokal (127.0.0.1:$LOCAL_PORT)."
+  else
+    warn "Der Server antwortet lokal nicht – cubiq-vpn logs"
+  fi
   if [ "$mode" != proxy ]; then
     MODE=$mode
     VHOST=$host
@@ -1329,13 +1349,14 @@ cmd_uninstall() {
   fi
   if [ -L "$LINK" ]; then rm -f "$LINK"; fi
   rm -f "$OVERRIDE" "$STATE_FILE" "$UPDATE_LOG"
-  case "$SRC" in /opt/cubiq/CubiqBrowser) rm -rf -- "$SRC" ;; esac
+  case "$SRC" in */CubiqBrowser) rm -rf -- "$SRC" ;; esac
   say "Cubiq VPN wurde entfernt."
 
   volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" 2>/dev/null || true)
-  if confirm "Auch die Daten endgültig löschen (Zugangsschlüssel, Zertifikate, Einstellungen)? Das ist nicht umkehrbar" n; then
+  if confirm "Auch die Daten endgültig löschen (Zugangsschlüssel, Zertifikate, Einstellungen)? Nicht umkehrbar" n; then
     while IFS= read -r volume; do
-      if [ -n "$volume" ]; then docker volume rm "$volume" >/dev/null 2>&1 || warn "Volume $volume ließ sich nicht löschen."; fi
+      if [ -z "$volume" ]; then continue; fi
+      docker volume rm "$volume" >/dev/null 2>&1 || warn "Das Volume $volume ließ sich nicht löschen."
     done <<<"$volumes"
     rm -f "$ENV_FILE" "$TOKEN_FILE"
     say "Die Daten wurden gelöscht."
@@ -1344,6 +1365,8 @@ cmd_uninstall() {
     note "Eine neue Einrichtung übernimmt sie (die Zugangsschlüssel gelten dann weiter)."
   fi
   if ufw_active; then note "Die ufw-Freigaben für 80/443 bleiben; entfernen z. B. mit: ufw delete allow 443/tcp"; fi
+  rm -f "$LOCK_FILE"
+  rmdir "$BASE" 2>/dev/null || true
 }
 
 usage() {

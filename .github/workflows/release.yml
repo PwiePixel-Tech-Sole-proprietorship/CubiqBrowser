@@ -1,0 +1,518 @@
+# Cubiq Browser – Release
+#
+# Baut die Windows-Programme (Setup und Portable) und die Linux-Pakete und veröffentlicht sie als GitHub-Release.
+# Anleitung: docs/RELEASE.md
+#
+# Drei Wege führen hierher:
+#   A  Push auf main, bei dem sich "version" in package.json geändert hat
+#      → der Workflow legt den Tag v<version> selbst an und baut im selben Lauf weiter.
+#   B  Push eines Tags v1.2.3
+#   C  Actions → Release → „Run workflow“ (optional mit neuer Versionsnummer)
+#
+# Gut zu wissen: Ein Tag, den dieser Workflow mit dem GITHUB_TOKEN anlegt, startet keinen zweiten Lauf. Deshalb
+# wird hier nicht auf einen Folge-Auslöser gewartet, sondern direkt weitergebaut. Kommen Versions-Push und
+# Tag-Push eines Menschen zusammen, baut nur der Lauf zum Tag – der andere beendet sich ohne Fehler.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Neue Version, z. B. 1.2.0 – leer lassen, um die Version aus package.json zu veröffentlichen'
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: 'Als Vorabversion kennzeichnen'
+        required: false
+        type: boolean
+        default: false
+
+# Grundsatz: nur lesen. Schreibrechte bekommen allein die beiden Jobs, die sie brauchen.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RELEASE_BRANCH: main
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_AUDIT: 'false'
+  NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+
+jobs:
+  # ---------------------------------------------------------------------------------------------------------
+  # Welche Version, welcher Tag, welcher Stand? Legt bei Bedarf Versions-Commit und Tag an.
+  # Bewusst ohne „concurrency“: Ein wartender Lauf würde von einem neueren verdrängt, und mit ihm ginge eine
+  # Versionsänderung verloren. Dass zwei Läufe denselben Tag anlegen, verhindert Git selbst (nur einer gewinnt).
+  prepare:
+    name: Version ermitteln
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Versions-Commit und Tag schreiben
+    outputs:
+      proceed: ${{ steps.plan.outputs.proceed }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # ganze Geschichte mit allen Tags
+
+      - name: Version, Tag und Stand festlegen
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          SEMVER='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+
+          # Abbruch mit Fehler
+          stop() {
+            echo "::error title=Release::$1"
+            exit 1
+          }
+          # Sauberes Ende: Es gibt nichts zu tun, die übrigen Jobs werden übersprungen.
+          skip() {
+            echo "::notice title=Release::$1"
+            { echo "### Kein neues Release"; echo; echo "$1"; } >> "$GITHUB_STEP_SUMMARY"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          # Version aus package.json an einem bestimmten Stand (leer, wenn es Stand oder Datei nicht gibt)
+          version_at() {
+            if [ -z "$1" ]; then return 0; fi
+            git show "$1:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true
+          }
+          remote_tag_exists() {
+            git ls-remote --exit-code --tags origin "refs/tags/$1" >/dev/null 2>&1
+          }
+          # published | draft | none
+          release_state() {
+            local draft
+            if draft="$(gh release view "$1" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
+              if [ "$draft" = "true" ]; then echo draft; else echo published; fi
+            else
+              echo none
+            fi
+          }
+          create_tag() {
+            git tag -a "$TAG" -m "Cubiq Browser $VERSION" "$SHA"
+            if ! git push origin "refs/tags/$TAG"; then
+              if remote_tag_exists "$TAG"; then
+                skip "Den Tag $TAG hat in diesem Moment ein anderer Lauf oder Push angelegt – das Release entsteht dort."
+              fi
+              stop "Der Tag $TAG ließ sich nicht anlegen. Darf der Workflow Tags schreiben (Regeln für Tags in den Repository-Einstellungen)?"
+            fi
+            echo "Tag $TAG angelegt."
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          PKG_VERSION="$(jq -r '.version // empty' package.json)"
+          HEAD_SHA="$(git rev-parse HEAD)"
+
+          # --- Auslöser auswerten
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            MODE=tag
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+            if ! [[ "$VERSION" =~ $SEMVER ]]; then
+              skip "Dieser Tag ist keine Versionsnummer in der Form v1.2.3 – dafür entsteht kein Release."
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            MODE=branch
+            VERSION="$PKG_VERSION"
+            if ! [[ "$VERSION" =~ $SEMVER ]]; then
+              stop "Die Version in package.json ist keine gültige Versionsnummer (erwartet: 1.2.3 oder 1.2.3-beta.1)."
+            fi
+            if [ "$(version_at "$EVENT_BEFORE")" = "$VERSION" ]; then
+              skip "package.json wurde geändert, die Version ist aber weiter $VERSION – kein neues Release."
+            fi
+            TAG="v$VERSION"
+          else
+            MODE=manual
+            if [ "$GITHUB_REF" != "refs/heads/$RELEASE_BRANCH" ]; then
+              stop "Releases entstehen nur vom Branch $RELEASE_BRANCH. Bitte bei „Run workflow“ diesen Branch wählen."
+            fi
+            WANTED="$(printf '%s' "$INPUT_VERSION" | tr -d '[:space:]')"
+            WANTED="${WANTED#v}"
+            if [ -n "$WANTED" ]; then
+              if ! [[ "$WANTED" =~ $SEMVER ]]; then
+                stop "Die eingegebene Version ist keine gültige Versionsnummer (erwartet: 1.2.3 oder 1.2.3-beta.1)."
+              fi
+              VERSION="$WANTED"
+            else
+              VERSION="$PKG_VERSION"
+              if ! [[ "$VERSION" =~ $SEMVER ]]; then
+                stop "Die Version in package.json ist keine gültige Versionsnummer (erwartet: 1.2.3 oder 1.2.3-beta.1)."
+              fi
+            fi
+            TAG="v$VERSION"
+          fi
+          echo "Auslöser: $MODE – Version $VERSION, Tag $TAG"
+
+          # --- Gibt es das Release schon?
+          if [ "$(release_state "$TAG")" = "published" ]; then
+            skip "Das Release $TAG gibt es schon – nichts zu tun."
+          fi
+
+          if remote_tag_exists "$TAG"; then TAG_EXISTS=true; else TAG_EXISTS=false; fi
+
+          # --- Stand festlegen, bei Bedarf Version setzen und Tag anlegen
+          case "$MODE" in
+            tag)
+              SHA="$HEAD_SHA"
+              if [ "$PKG_VERSION" != "$VERSION" ]; then
+                stop "Der Tag $TAG passt nicht zu package.json (dort steht „$PKG_VERSION“). Tag löschen, Version angleichen, neu taggen."
+              fi
+              ;;
+            branch)
+              if [ "$TAG_EXISTS" = "true" ]; then
+                skip "Den Tag $TAG gibt es schon – das Release baut der Lauf, der zum Tag gehört. Fehlt es am Ende trotzdem: Actions → Release → Run workflow."
+              fi
+              SHA="$HEAD_SHA"
+              create_tag
+              ;;
+            manual)
+              if [ "$TAG_EXISTS" = "true" ]; then
+                # Tag ist da, Release fehlt (z. B. nach einem abgebrochenen Lauf): genau diesen Stand bauen
+                git fetch --quiet --force origin "refs/tags/$TAG:refs/tags/$TAG"
+                SHA="$(git rev-list -n 1 "refs/tags/$TAG")"
+                AT_TAG="$(version_at "$SHA")"
+                if [ "$AT_TAG" != "$VERSION" ]; then
+                  stop "Den Tag $TAG gibt es schon, in package.json steht dort aber „$AT_TAG“."
+                fi
+                echo "Der Tag $TAG ist vorhanden – das fehlende Release wird nachgeholt."
+              else
+                if [ "$PKG_VERSION" != "$VERSION" ]; then
+                  npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts > /dev/null
+                  git add package.json
+                  if [ -f package-lock.json ]; then git add package-lock.json; fi
+                  git commit --quiet -m "Version $VERSION"
+                  if ! git push origin "HEAD:refs/heads/$RELEASE_BRANCH"; then
+                    stop "Die neue Version ließ sich nicht nach $RELEASE_BRANCH schreiben. Kam inzwischen ein anderer Push dazu, den Workflow einfach noch einmal starten. Ist der Branch geschützt, die Version in package.json selbst ändern und pushen – siehe docs/RELEASE.md."
+                  fi
+                  echo "package.json steht jetzt auf $VERSION."
+                fi
+                SHA="$(git rev-parse HEAD)"
+                create_tag
+              fi
+              ;;
+          esac
+
+          PRERELEASE=false
+          case "$VERSION" in *-*) PRERELEASE=true ;; esac
+          if [ "$INPUT_PRERELEASE" = "true" ]; then PRERELEASE=true; fi
+
+          {
+            echo "proceed=true"
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "sha=$SHA"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release $TAG wird gebaut"
+            echo
+            echo "- Version: \`$VERSION\`"
+            echo "- Stand: \`$SHA\`"
+            echo "- Vorabversion: $PRERELEASE"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------------------------------------
+  build-windows:
+    name: Windows bauen
+    needs: prepare
+    if: needs.prepare.outputs.proceed == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    concurrency:
+      group: release-${{ needs.prepare.outputs.tag }}-windows
+      cancel-in-progress: false
+    outputs:
+      signed: ${{ steps.result.outputs.signed }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          # npm-Cache nur mit Lockfile – ohne würde der Schritt scheitern
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+          cache-dependency-path: package-lock.json
+
+      - name: Versionen für den Electron-Cache lesen
+        id: versions
+        run: |
+          key="$(node -p "const d = require('./package.json').devDependencies || {}; (d.electron || 'x') + '-' + (d['electron-builder'] || 'x')" | tr -c 'A-Za-z0-9._-' '_')"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Electron-Downloads zwischenspeichern
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ steps.versions.outputs.key }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
+      - name: Pakete installieren
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "::warning::Kein package-lock.json – es wird mit „npm install“ gebaut. Ein Lockfile macht den Bau wiederholbar."
+            npm install
+          fi
+
+      - name: Prüfen
+        run: npm run check
+
+      # Signiert wird nur, wenn beide Secrets hinterlegt sind. Sie stehen ausschließlich in diesem Schritt
+      # bereit und werden nie ausgegeben.
+      - name: Setup und Portable bauen
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if [ -n "${CSC_LINK:-}" ] && [ -n "${CSC_KEY_PASSWORD:-}" ]; then
+            echo "Zertifikat hinterlegt – die Programme werden signiert."
+          else
+            echo "Kein Zertifikat hinterlegt – es wird unsigniert gebaut."
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npx --no-install electron-builder --win --x64 --publish never
+
+      - name: Ergebnis prüfen
+        id: result
+        shell: pwsh
+        run: |
+          $setup = "dist/CubiqBrowser-Setup-${env:VERSION}.exe"
+          if (-not (Test-Path -LiteralPath $setup)) {
+            Write-Output "::error::Das Setup $setup wurde nicht gebaut."
+            exit 1
+          }
+          Get-ChildItem dist -File | Sort-Object Name | Format-Table Name, Length -AutoSize
+          # Ehrlich bleiben: „signiert“ heißt, Windows erkennt die Signatur als gültig an.
+          $status = (Get-AuthenticodeSignature -LiteralPath $setup).Status
+          $signed = if ($status -eq 'Valid') { 'true' } else { 'false' }
+          Write-Output "Signatur des Setups: $status"
+          "signed=$signed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Dateien übergeben
+        uses: actions/upload-artifact@v7
+        with:
+          name: cubiq-windows
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest*.yml
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0 # die Dateien sind schon gepackt
+
+  # ---------------------------------------------------------------------------------------------------------
+  build-linux:
+    name: Linux bauen
+    needs: prepare
+    if: needs.prepare.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-${{ needs.prepare.outputs.tag }}-linux
+      cancel-in-progress: false
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+          cache-dependency-path: package-lock.json
+
+      - name: Versionen für den Electron-Cache lesen
+        id: versions
+        run: |
+          key="$(node -p "const d = require('./package.json').devDependencies || {}; (d.electron || 'x') + '-' + (d['electron-builder'] || 'x')" | tr -c 'A-Za-z0-9._-' '_')"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Electron-Downloads zwischenspeichern
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-${{ runner.os }}-${{ steps.versions.outputs.key }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
+      - name: Pakete installieren
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Prüfen
+        run: npm run check
+
+      - name: AppImage und deb bauen
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx --no-install electron-builder --linux --x64 --publish never
+
+      # Der Programmname enthält ein Leerzeichen („Cubiq Browser-1.2.3.AppImage“) – für Downloads und die
+      # Befehlszeile ist ein Name ohne Leerzeichen angenehmer.
+      - name: Dateinamen ohne Leerzeichen
+        run: |
+          shopt -s nullglob
+          for file in dist/*.AppImage dist/*.deb; do
+            clean="${file// /}"
+            if [ "$file" != "$clean" ]; then mv -- "$file" "$clean"; fi
+          done
+          packages=(dist/*.AppImage dist/*.deb)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error::Es wurde weder ein AppImage noch ein deb-Paket gebaut."
+            exit 1
+          fi
+          ls -l dist
+
+      - name: Dateien übergeben
+        uses: actions/upload-artifact@v7
+        with:
+          name: cubiq-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+
+  # ---------------------------------------------------------------------------------------------------------
+  # Veröffentlicht, sobald die Windows-Programme fertig sind. Scheitert nur der Linux-Bau, erscheint das Release
+  # trotzdem (ohne Linux-Pakete); „Re-run failed jobs“ baut sie nach und ergänzt sie.
+  release:
+    name: Release veröffentlichen
+    needs: [prepare, build-windows, build-linux]
+    if: ${{ !cancelled() && needs.prepare.outputs.proceed == 'true' && needs.build-windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # Release anlegen
+    concurrency:
+      group: release-${{ needs.prepare.outputs.tag }}-publish
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      SIGNED: ${{ needs.build-windows.outputs.signed }}
+      LINUX_RESULT: ${{ needs.build-linux.result }}
+    steps:
+      - name: Quelltext holen
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0 # die Notizen brauchen die Commits seit dem letzten Tag
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Gebaute Dateien holen
+        uses: actions/download-artifact@v8
+        with:
+          pattern: cubiq-*
+          path: release
+          merge-multiple: true
+
+      - name: Prüfsummen schreiben
+        run: |
+          (cd release && sha256sum -- * > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt release/SHA256SUMS.txt
+          cat release/SHA256SUMS.txt
+
+      - name: Release-Notizen schreiben
+        env:
+          NOTES: ${{ runner.temp }}/release-notes.md
+        run: |
+          if [ "$LINUX_RESULT" != "success" ]; then
+            echo "::warning::Der Linux-Bau ist nicht durchgelaufen – das Release enthält nur die Windows-Programme."
+          fi
+          node scripts/release-notes.js --tag "$TAG" --assets release --signed "$SIGNED" --output "$NOTES"
+          cat "$NOTES" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ runner.temp }}/release-notes.md
+        run: |
+          set -euo pipefail
+
+          STATE=none
+          if DRAFT="$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
+            if [ "$DRAFT" = "true" ]; then STATE=draft; else STATE=published; fi
+          fi
+
+          if [ "$STATE" = "published" ]; then
+            if [ "$GITHUB_RUN_ATTEMPT" = "1" ]; then
+              echo "::notice::Das Release $TAG hat inzwischen ein anderer Lauf veröffentlicht – nichts zu tun."
+              exit 0
+            fi
+            # Wiederholter Lauf: nachgebaute Dateien ergänzen, Prüfsummen und Notizen erneuern
+            gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
+            echo "::notice::Release $TAG ergänzt."
+            exit 0
+          fi
+
+          # Entwurf aus einem abgebrochenen Versuch wegräumen (der Tag bleibt)
+          if [ "$STATE" = "draft" ]; then
+            gh release delete "$TAG" --yes
+          fi
+
+          ARGS=(--title "Cubiq Browser $VERSION" --notes-file "$NOTES" --verify-tag)
+          if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
+
+          # gh lädt erst alle Dateien hoch und veröffentlicht dann – ein halbes Release sieht niemand.
+          gh release create "$TAG" release/* "${ARGS[@]}"
+
+          URL="$(gh release view "$TAG" --json url --jq '.url')"
+          echo "::notice title=Release::$TAG ist veröffentlicht: $URL"
