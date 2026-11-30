@@ -71,6 +71,13 @@ function start() {
     // WebRTC darf die eigene IP nicht am VPN vorbei verraten – gilt für Tabs und Popups gleichermaßen.
     contents.setWebRTCIPHandlingPolicy(ipc.webrtcPolicy());
     contents.on('will-attach-webview', (e) => e.preventDefault());
+    // Niemand wird per Weiterleitung auf eine interne Seite geschickt, und kein Rahmen lädt eine.
+    contents.on('will-redirect', (e) => {
+      if (e.url.startsWith('cubiq:')) e.preventDefault();
+    });
+    contents.on('will-frame-navigate', (e) => {
+      if (!e.isMainFrame && e.url.startsWith('cubiq:')) e.preventDefault();
+    });
     contents.on('will-navigate', (e) => {
       if (e.url.startsWith('cubiq:') && !contents.getURL().startsWith('cubiq:') && !contents.getURL().startsWith('file:')) e.preventDefault();
     });
@@ -93,14 +100,7 @@ function start() {
     });
     ipc.register();
 
-    try {
-      app.configureHostResolver({
-        secureDnsMode: 'automatic',
-        secureDnsServers: ['https://dns.quad9.net/dns-query', 'https://cloudflare-dns.com/dns-query'],
-      });
-    } catch {
-      /* ältere Plattformen */
-    }
+    ipc.applyResolver();
 
     if (process.platform === 'darwin') {
       Menu.setApplicationMenu(
@@ -139,9 +139,16 @@ function start() {
       win.broadcast('vpn', status);
       toInternalPages('vpn', status);
     });
-    downloads.events.on('changed', (summary) => {
-      win.broadcast('downloads', summary);
-      toInternalPages('downloads', summary.items);
+    downloads.events.on('changed', () => {
+      // Je Fenster getrennt: private Downloads erscheinen nur in privaten Fenstern.
+      for (const w of win.windows) {
+        const summary = downloads.summary(w.isPrivate);
+        w.send('downloads', summary);
+        for (const tab of w.tabs) {
+          const wc = tab.view.webContents;
+          if (!wc.isDestroyed() && wc.getURL().startsWith('cubiq://')) wc.send('internal-event', 'downloads', summary.items);
+        }
+      }
     });
     downloads.events.on('started', () => win.broadcast('download-started'));
 

@@ -58,6 +58,7 @@ async function vpnSetEnabled(enabled) {
       if (s.vpnEnabled) {
         data.setSetting('vpnEnabled', false);
         vpn.disconnect();
+        applyResolver();
         await sessions.applyProxyAll();
       }
       return { ok: false, error: 'no-server' };
@@ -69,11 +70,34 @@ async function vpnSetEnabled(enabled) {
     data.setSetting('vpnEnabled', false);
     vpn.disconnect();
   }
+  applyResolver();
   await sessions.applyProxyAll();
   for (const wc of webContents.getAllWebContents()) {
-    if (!wc.isDestroyed()) wc.setWebRTCIPHandlingPolicy(webrtcPolicy());
+    if (wc.isDestroyed()) continue;
+    wc.setWebRTCIPHandlingPolicy(webrtcPolicy());
+    // Offene Seiten neu laden: Ihre bestehenden Verbindungen (Chats, Streams, WebSockets) liefen sonst auf dem
+    // alten Weg weiter – nach dem Einschalten also noch mit der eigenen IP.
+    if (/^https?:/i.test(wc.getURL())) wc.reload();
   }
   return { ok: true, status: vpn.status() };
+}
+
+// Namensauflösung: Ohne VPN verschlüsselt (DNS-over-HTTPS, mit Rückfall aufs System). Mit VPN löst der Browser
+// selbst gar keine Namen auf – das macht der VPN-Server. So verraten auch Dinge wie „dns-prefetch“ einer Seite
+// nichts an den Internetanbieter. (Rechner im eigenen Netz sind bei VPN deshalb nur über ihre IP erreichbar.)
+function applyResolver() {
+  try {
+    if (data.getSettings().vpnEnabled) {
+      app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: ['https://127.0.0.1:9/dns-query'] });
+    } else {
+      app.configureHostResolver({
+        secureDnsMode: 'automatic',
+        secureDnsServers: ['https://dns.quad9.net/dns-query', 'https://cloudflare-dns.com/dns-query'],
+      });
+    }
+  } catch (err) {
+    console.error('[dns]', err.message);
+  }
 }
 
 // Mit VPN: WebRTC nur über den Proxy (kein UDP am Tunnel vorbei). Ohne: nur die öffentliche Adresse, keine internen.
@@ -88,6 +112,14 @@ async function vpnSelect(id) {
   return { ok: true };
 }
 
+// Eingabe zu einer Webadresse machen (http/https). Suchbegriffe und alles andere (javascript:, file: …) → 'bad-url'.
+function webUrl(input) {
+  const text = String(input || '').trim();
+  const resolved = win.resolveInput(text);
+  if (!text || !resolved || !/^https?:\/\//i.test(resolved) || resolved === win.searchUrl(text)) throw new Error('bad-url');
+  return resolved;
+}
+
 function normalizeServerUrl(url) {
   let u = (url || '').trim();
   if (!u) throw new Error('bad-url');
@@ -96,7 +128,7 @@ function normalizeServerUrl(url) {
   if (parsed.protocol === 'https:') parsed.protocol = 'wss:';
   if (parsed.protocol === 'http:') parsed.protocol = 'ws:';
   if (!/^wss?:$/.test(parsed.protocol)) throw new Error('bad-url');
-  if (parsed.protocol === 'ws:' && !shield.isLocalHost(parsed.hostname)) throw new Error('insecure');
+  if (parsed.protocol === 'ws:' && !shield.isPrivateHost(parsed.hostname)) throw new Error('insecure');
   return parsed.toString().replace(/\/$/, '');
 }
 
@@ -145,12 +177,16 @@ const internalApi = {
   'history.remove': (w, id) => data.removeHistory(String(id)),
   'bookmarks.list': () => data.listBookmarks(),
   'bookmarks.remove': (w, id) => data.removeBookmark(String(id)),
-  'bookmarks.update': (w, id, patch) => data.updateBookmark(String(id), patch || {}),
-  'bookmarks.add': (w, url, title) => data.addBookmark(String(url), String(title || '')),
+  'bookmarks.update': (w, id, patch) => {
+    const next = { ...(patch || {}) };
+    if (next.url != null) next.url = webUrl(next.url);
+    return data.updateBookmark(String(id), next);
+  },
+  'bookmarks.add': (w, url, title) => data.addBookmark(webUrl(url), String(title || '').slice(0, 300)),
   'shortcuts.list': () => data.listShortcuts(),
   'shortcuts.add': (w, url, title) => {
-    const resolved = win.resolveInput(String(url));
-    if (!resolved || !/^https?:/.test(resolved)) throw new Error('bad-url');
+    const resolved = webUrl(url);
+    if (data.listShortcuts().length >= 12) throw new Error('full');
     data.addShortcut(resolved, String(title || '').slice(0, 60) || shield.hostOf(resolved).replace(/^www\./, ''));
     return data.listShortcuts();
   },
@@ -170,10 +206,10 @@ const internalApi = {
     if (!test.ok) return { ok: false, error: test.error };
     const entry = {
       id: data.id(),
-      name: String(server?.name || '').trim().slice(0, 60) || decodeURIComponent(test.name || '') || new URL(url).hostname,
+      name: String(server?.name || '').trim().slice(0, 60) || test.name || new URL(url).hostname,
       url,
       token: encrypt(token),
-      location: test.location ? decodeURIComponent(test.location) : '',
+      location: test.location || '',
     };
     data.setSetting('vpnServers', [...data.getSettings().vpnServers, entry]);
     if (!data.getSettings().vpnServer) data.setSetting('vpnServer', entry.id);
@@ -201,8 +237,8 @@ const internalApi = {
       return { ok: false, error: err.message };
     }
   },
-  'downloads.list': () => downloads.all(),
-  'downloads.action': (w, id, what) => downloads.action(String(id), String(what)),
+  'downloads.list': (w) => downloads.all(w.isPrivate),
+  'downloads.action': (w, id, what) => downloads.all(w.isPrivate).some((d) => d.id === id) && downloads.action(String(id), String(what)),
   'downloads.clear': () => downloads.clearFinished(),
   'downloads.chooseDir': async (w) => {
     const res = await dialog.showOpenDialog(w.win, { properties: ['openDirectory', 'createDirectory'] });
@@ -262,8 +298,8 @@ const internalApi = {
     if (newTab) w.win.createTab(resolved, { active: false });
     else w.tab.view.webContents.loadURL(resolved).catch(() => {});
   },
-  'nav.internal': (w, page) => {
-    if (['settings', 'history', 'bookmarks', 'downloads'].includes(page)) w.win.openInternal(page);
+  'nav.internal': (w, page, section) => {
+    if (['settings', 'history', 'bookmarks', 'downloads'].includes(page)) w.win.openInternal(page, String(section || ''));
   },
 };
 
@@ -297,7 +333,7 @@ function register() {
   on('tab:mute', (w, id) => w.toggleMute(id));
   on('nav:go', (w, input, newTab) => w.navigate(String(input || ''), { newTab: Boolean(newTab) }));
   on('nav:action', (w, action) => w.nav(action));
-  on('nav:internal', (w, page) => ['settings', 'history', 'bookmarks', 'downloads'].includes(page) && w.openInternal(page));
+  on('nav:internal', (w, page, section) => ['settings', 'history', 'bookmarks', 'downloads'].includes(page) && w.openInternal(page, String(section || '')));
   on('ui:layout', (w, height) => w.setChromeHeight(Number(height) || 0));
   handle('ui:overlay', (w, open) => w.setOverlay(Boolean(open)));
   on('ui:focus-page', (w) => w.activeTab()?.view.webContents.focus());
@@ -325,6 +361,10 @@ function register() {
       return { ok: false, error: err.message };
     }
   });
+  on('download:action', (w, id, what) => {
+    if (!['open', 'show', 'cancel'].includes(what)) return;
+    if (downloads.all(w.isPrivate).some((d) => d.id === id)) downloads.action(String(id), what);
+  });
   on('window:new', (w, isPrivate) => win.openWindow({ isPrivate: Boolean(isPrivate) }));
   on('window:control', (w, action) => {
     if (action === 'minimize') w.win.minimize();
@@ -341,4 +381,4 @@ function register() {
   });
 }
 
-module.exports = { register, vpnSetEnabled, webrtcPolicy, serverById, decrypt };
+module.exports = { register, vpnSetEnabled, applyResolver, webrtcPolicy, serverById, decrypt };

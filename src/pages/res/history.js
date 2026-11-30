@@ -455,7 +455,7 @@
     $('#search-clear').addEventListener('click', resetSearch);
     $('#empty-reset').addEventListener('click', resetSearch);
 
-    $('#clear-data').addEventListener('click', () => call('nav.internal', 'settings').catch(() => {}));
+    $('#clear-data').addEventListener('click', () => call('nav.internal', 'settings', 'data').catch(() => {}));
     $('#more-button').addEventListener('click', () => load(false));
 
     const list = $('#groups');

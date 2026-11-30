@@ -535,7 +535,7 @@ async function toggleVpn(on) {
     const res = await call('vpn.toggle', on);
     if (res && res.ok === false) {
       // Kein Server (mehr) eingetragen – dann führt der Weg über die Einstellungen.
-      if (res.error === 'no-server') call('nav.internal', 'settings').catch(() => {});
+      if (res.error === 'no-server') call('nav.internal', 'settings', 'vpn').catch(() => {});
       else toast(t('nt.vpnFailed'));
     } else if (res && res.status) {
       state.vpn = res.status;
@@ -552,11 +552,11 @@ async function toggleVpn(on) {
 
 $('#vpn-action').addEventListener('click', (e) => {
   const kind = e.currentTarget.dataset.action;
-  if (kind === 'setup') call('nav.internal', 'settings').catch(() => {});
+  if (kind === 'setup') call('nav.internal', 'settings', 'vpn').catch(() => {});
   else if (kind === 'connect') toggleVpn(true);
   else if (kind === 'disconnect') toggleVpn(false);
 });
-$('#vpn-manage').addEventListener('click', () => call('nav.internal', 'settings').catch(() => {}));
+$('#vpn-manage').addEventListener('click', () => call('nav.internal', 'settings', 'vpn').catch(() => {}));
 
 // Der Zähler hat kein eigenes Ereignis – deshalb ab und zu nachfragen, solange die Seite zu sehen ist.
 async function refreshStats() {

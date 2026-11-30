@@ -71,6 +71,18 @@ function isLocalHost(host) {
   );
 }
 
+// Streng: nur Rechner im eigenen Netz bzw. dieser Rechner selbst (für Entscheidungen, bei denen es um Sicherheit geht).
+function isPrivateHost(host) {
+  const h = String(host || '').toLowerCase();
+  return (
+    h === 'localhost' ||
+    h.endsWith('.localhost') ||
+    h.endsWith('.local') ||
+    h === '[::1]' ||
+    /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+(\.\d+)?$/.test(h)
+  );
+}
+
 function shieldActiveFor(topHost) {
   const s = data.getSettings();
   if (!s.shield) return false;
@@ -248,6 +260,7 @@ module.exports = {
   siteOf,
   hostOf,
   isLocalHost,
+  isPrivateHost,
   shieldActiveFor,
   loadList,
   updateList,

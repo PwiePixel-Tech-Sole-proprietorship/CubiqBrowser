@@ -475,7 +475,7 @@
   function wire() {
     $('#retry').addEventListener('click', retry);
     $('#http-open').addEventListener('click', openInsecure);
-    $('#vpn-settings').addEventListener('click', () => call('nav.internal', 'settings').catch(() => {}));
+    $('#vpn-settings').addEventListener('click', () => call('nav.internal', 'settings', 'vpn').catch(() => {}));
     // Kein Internet: sobald das Gerät wieder online ist, einmal von selbst neu laden.
     window.addEventListener('online', () => {
       if (group === 'offline') autoRetry();

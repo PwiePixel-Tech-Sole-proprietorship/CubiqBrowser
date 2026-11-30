@@ -537,7 +537,7 @@ $('#panel-site').addEventListener('change', (e) => {
 $('#panel-site').addEventListener('click', (e) => {
   if (e.target.closest('[data-action="settings"]')) {
     closePanel();
-    cubiq.send('nav:internal', 'settings');
+    cubiq.send('nav:internal', 'settings', 'shield');
   }
 });
 
@@ -565,7 +565,7 @@ function renderVpn() {
   const connected = enabled && v.state === 'connected';
   const busy = enabled && (v.state === 'connecting' || v.state === 'error');
   const uptime = connected && v.stats?.since ? Math.floor((Date.now() - v.stats.since) / 60000) : 0;
-  const location = v.hello?.location ? decodeURIComponent(v.hello.location) : '';
+  const location = v.hello?.location ? String(v.hello.location).slice(0, 80) : '';
   el.innerHTML = `
     <div class="vpn-hero ${connected ? 'connected' : ''}">
       <div class="vpn-top">
@@ -607,7 +607,7 @@ $('#panel-vpn').addEventListener('click', async (e) => {
   }
   if (e.target.closest('#vpn-manage')) {
     closePanel();
-    cubiq.send('nav:internal', 'settings');
+    cubiq.send('nav:internal', 'settings', 'vpn');
     return;
   }
   if (e.target.closest('#vpn-check')) {
@@ -640,7 +640,7 @@ function renderDownloads() {
       const meta = d.state === 'progressing'
         ? `${formatBytes(d.received)}${d.total ? ` / ${formatBytes(d.total)}` : ''}${d.paused ? ` · ${t('dl.paused')}` : ''}`
         : d.state === 'completed' ? formatBytes(d.total || d.received) : t(`dl.${d.state}`);
-      return `<div class="dl" data-id="${esc(d.id)}">${icon(d.state === 'completed' ? 'file' : 'download')}
+      return `<div class="dl" data-id="${esc(d.id)}" data-state="${esc(d.state)}">${icon(d.state === 'completed' ? 'file' : 'download')}
         <div class="dl-info"><div class="dl-name">${esc(d.filename)}</div><div class="dl-meta">${esc(meta)}</div>
         ${d.state === 'progressing' ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}</div>
         ${d.state === 'progressing' ? `<button class="btn-icon" data-dl="cancel" title="${esc(t('dl.cancel'))}">${icon('close', 'icon-sm')}</button>` : d.state === 'completed' ? `<button class="btn-icon" data-dl="show" title="${esc(t('dl.show'))}">${icon('folder', 'icon-sm')}</button>` : ''}
@@ -661,11 +661,11 @@ $('#panel-downloads').addEventListener('click', (e) => {
   }
   const row = e.target.closest('.dl');
   if (!row) return;
-  const action = e.target.closest('[data-dl]')?.dataset.dl;
-  // Öffnen/Anzeigen laufen über die Downloads-Seite (dort mit Rückfrage-freier Aktion im Hauptprozess)
-  closePanel();
-  cubiq.send('nav:internal', 'downloads');
-  if (action) window.dispatchEvent(new CustomEvent('noop'));
+  // Knopf: abbrechen bzw. im Ordner zeigen. Klick auf die Zeile: fertige Datei öffnen.
+  const action = e.target.closest('[data-dl]')?.dataset.dl || (row.dataset.state === 'completed' ? 'open' : null);
+  if (!action) return;
+  cubiq.send('download:action', row.dataset.id, action);
+  if (action !== 'cancel') closePanel();
 });
 
 // ---------------------------------------------------------------- Lesezeichenleiste

@@ -16,6 +16,19 @@ const T = { OPEN: 1, OPEN_OK: 2, OPEN_FAIL: 3, DATA: 4, END: 5, PAUSE: 6, RESUME
 const HIGH_WATER = 4 * 1024 * 1024; // ab so viel ungesendeten Daten im Tunnel pausieren die Quellen
 const MAX_HEAD = 64 * 1024;
 
+// Name und Standort schickt der Server URI-kodiert in Kopfzeilen. Fremde Server können dort alles hineinschreiben –
+// deshalb abgesichert dekodieren und kürzen.
+function decodeHeader(value) {
+  if (!value) return null;
+  let text = String(value);
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    /* so lassen */
+  }
+  return text.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || null;
+}
+
 function frame(type, id, payload) {
   const body = payload ? (Buffer.isBuffer(payload) ? payload : Buffer.from(payload)) : Buffer.alloc(0);
   const buf = Buffer.allocUnsafe(5 + body.length);
@@ -154,6 +167,13 @@ class Vpn extends EventEmitter {
     const kept = headers.filter((l) => !/^(proxy-[a-z-]+|connection|keep-alive):/i.test(l));
     const newHead = [`${method} ${url.pathname}${url.search} ${version || 'HTTP/1.1'}`, ...kept, 'Connection: close', '', ''].join('\r\n');
     const port = url.port || '80';
+    // Länge des Anfrage-Körpers merken: Was danach noch auf dieser Verbindung kommt, ist eine neue Anfrage des
+    // Browsers in Proxy-Form (mit dem Passwort des lokalen Proxys) – die darf nie roh zur Zielseite.
+    const lengthLine = headers.find((l) => /^content-length:/i.test(l));
+    socket.__cubiqBody = {
+      chunked: headers.some((l) => /^transfer-encoding:.*chunked/i.test(l)),
+      remaining: Math.max(0, (lengthLine ? Number(lengthLine.split(':')[1]) || 0 : 0) - rest.length),
+    };
     this.openStream(`${url.hostname}:${port}`, socket, true, () => {
       this.sendData(socket.__cubiqId, Buffer.concat([Buffer.from(newHead, 'latin1'), rest]));
     });
@@ -175,7 +195,22 @@ class Vpn extends EventEmitter {
     this.streams.set(id, { socket, onOpen, open: false, target, plain });
     this.ws.send(frame(T.OPEN, id, target));
 
-    socket.on('data', (chunk) => this.sendData(id, chunk));
+    socket.on('data', (chunk) => {
+      const body = plain ? socket.__cubiqBody : null;
+      if (body && body.chunked) {
+        if (/^[A-Z]+ http:\/\//.test(chunk.subarray(0, 24).toString('latin1'))) return socket.destroy();
+      } else if (body) {
+        // Körper vollständig übertragen: Verbindung beenden, der Browser stellt die nächste Anfrage neu.
+        if (body.remaining <= 0) return socket.destroy();
+        if (chunk.length > body.remaining) {
+          this.sendData(id, chunk.subarray(0, body.remaining));
+          body.remaining = 0;
+          return socket.destroy();
+        }
+        body.remaining -= chunk.length;
+      }
+      this.sendData(id, chunk);
+    });
     socket.on('drain', () => this.ws?.readyState === WebSocket.OPEN && this.ws.send(frame(T.RESUME, id)));
     const close = () => {
       if (!this.streams.has(id)) return;
@@ -280,7 +315,7 @@ class Vpn extends EventEmitter {
     let lastPing = 0;
 
     ws.on('upgrade', (res) => {
-      this.hello = { location: res.headers['x-cubiq-location'] || null, name: res.headers['x-cubiq-name'] || null };
+      this.hello = { location: decodeHeader(res.headers['x-cubiq-location']), name: decodeHeader(res.headers['x-cubiq-name']) };
     });
     ws.on('open', () => {
       this.retry = 0;
@@ -311,7 +346,8 @@ class Vpn extends EventEmitter {
         try {
           const info = JSON.parse(msg.toString());
           if (info.type === 'hello') {
-            this.hello = { ...this.hello, ...info };
+            const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, 80) : null);
+            this.hello = { location: clean(info.location) || this.hello?.location || null, name: clean(info.name) || this.hello?.name || null, version: clean(info.version) };
             this.emit('status', this.status());
           }
         } catch {
@@ -320,12 +356,11 @@ class Vpn extends EventEmitter {
       }
     });
     ws.on('unexpected-response', (req, res) => {
-      const code = res.statusCode;
-      this.lastHttp = code;
+      if (this.ws === ws) this.lastHttp = res.statusCode;
       ws.terminate();
     });
     ws.on('error', (err) => {
-      this.lastError = err.code || err.message;
+      if (this.ws === ws) this.lastError = err.code || err.message;
     });
     ws.on('close', () => {
       clearInterval(this.pingTimer);
@@ -339,6 +374,7 @@ class Vpn extends EventEmitter {
       if (!this.server) return;
       if (this.lastHttp === 401 || this.lastHttp === 403) {
         this.lastHttp = null;
+        this.lastError = null;
         this.setState('error', 'auth');
         return; // falscher Schlüssel – nicht endlos neu versuchen
       }
@@ -359,6 +395,8 @@ class Vpn extends EventEmitter {
     this.ws = null;
     this.server = null;
     this.hello = null;
+    this.lastHttp = null;
+    this.lastError = null;
     for (const s of this.streams.values()) s.socket.destroy();
     this.streams.clear();
     if (ws) ws.terminate();
@@ -392,7 +430,7 @@ class Vpn extends EventEmitter {
         resolve(result);
       };
       ws.on('upgrade', (res) => {
-        hello = { location: res.headers['x-cubiq-location'] || null, name: res.headers['x-cubiq-name'] || null };
+        hello = { location: decodeHeader(res.headers['x-cubiq-location']), name: decodeHeader(res.headers['x-cubiq-name']) };
       });
       ws.on('open', () => done({ ok: true, latency: Date.now() - started, ...hello }));
       ws.on('unexpected-response', (req, res) =>

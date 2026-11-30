@@ -15,6 +15,16 @@ const ICON = path.join(__dirname, '..', 'pages', 'res', 'logo.png'); // liegt im
 const PRELOAD_UI = path.join(__dirname, '..', 'preload', 'ui.js');
 const PRELOAD_TAB = path.join(__dirname, '..', 'preload', 'tab.js');
 
+const TAB_PREFERENCES = {
+  preload: PRELOAD_TAB,
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false,
+  webviewTag: false,
+  spellcheck: true,
+  safeDialogs: true,
+};
+const POPUP_PREFERENCES = { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true };
 const PAGE_DARK = '#0c100e';
 const PAGE_LIGHT = '#ffffff';
 
@@ -102,10 +112,11 @@ class CubiqWindow {
       title: isPrivate ? 'Cubiq Browser (Privat)' : 'Cubiq Browser',
       webPreferences: {
         preload: PRELOAD_UI,
+        session: sessions.uiSession(), // eigene Sitzung ohne Netzzugang
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
-        spellcheck: true,
+        spellcheck: false,
       },
     });
     nativeTheme.themeSource = 'dark';
@@ -116,6 +127,8 @@ class CubiqWindow {
       query: { private: isPrivate ? '1' : '0', platform: process.platform },
     });
     this.win.once('ready-to-show', () => this.win.show());
+    // Den Fenstertitel bestimmt der aktive Tab (setWindowTitle), nicht die Seite der Oberfläche.
+    this.win.on('page-title-updated', (event) => event.preventDefault());
     this.win.webContents.on('before-input-event', (event, input) => {
       if (require('./shortcuts').handle(this, input)) event.preventDefault();
     });
@@ -281,13 +294,15 @@ class CubiqWindow {
             autoHideMenuBar: true,
             backgroundColor: '#0c100e',
             icon: ICON,
-            webPreferences: { sandbox: true, contextIsolation: true },
+            webPreferences: POPUP_PREFERENCES,
           },
         };
       }
       const background = disposition === 'background-tab';
       return {
         action: 'allow',
+        // Das Preload stellt die Brücke nur auf cubiq://-Seiten bereit – gebraucht wird es hier für die Fehlerseite.
+        overrideBrowserWindowOptions: { webPreferences: TAB_PREFERENCES },
         createWindow: (options) => {
           const newTab = this.createTab(url, {
             active: !background,
@@ -301,6 +316,12 @@ class CubiqWindow {
 
     wc.on('did-create-window', (child) => {
       child.setMenuBarVisibility(false);
+      // Popups dürfen selbst nur normale Webseiten öffnen.
+      child.webContents.setWindowOpenHandler(({ url }) =>
+        /^https?:/i.test(url)
+          ? { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: PAGE_LIGHT, icon: ICON, webPreferences: POPUP_PREFERENCES } }
+          : { action: 'deny' },
+      );
       child.webContents.on('page-title-updated', (e, title) => child.setTitle(`${title} – ${shield.hostOf(child.webContents.getURL())}`));
     });
 
@@ -345,6 +366,7 @@ class CubiqWindow {
       shield.clearUpgrade(wc.id);
       if (!samePage) {
         tab.favicon = null;
+        tab.faviconSrc = null;
         tab.title = '';
       }
       tab.zoom = wc.getZoomFactor();
@@ -365,8 +387,15 @@ class CubiqWindow {
       if (tab.id === this.activeId) this.setWindowTitle(title);
     });
     wc.on('page-favicon-updated', (event, favicons) => {
-      tab.favicon = favicons.find((f) => /^(https?|data):/.test(f)) || null;
-      this.update(tab);
+      const src = favicons.find((f) => /^(https?|data):/.test(f)) || null;
+      tab.faviconSrc = src;
+      // Die Oberfläche lädt nichts aus dem Netz: Das Bild wird hier über die Sitzung des Tabs geholt (also mit
+      // VPN, im privaten Fenster ohne Spuren) und als fertiges Bild weitergegeben.
+      sessions.fetchIcon(this.session, src).then((icon) => {
+        if (tab.faviconSrc !== src || !this.tabs.includes(tab)) return;
+        tab.favicon = icon;
+        this.update(tab);
+      });
     });
     wc.on('did-fail-load', (event, code, desc, validatedURL, isMainFrame) => {
       if (!isMainFrame || code === -3 || isInternal(validatedURL)) return;
@@ -626,11 +655,14 @@ class CubiqWindow {
     this.update(tab);
   }
 
-  openInternal(page) {
-    const url = `cubiq://${page}/`;
-    const existing = this.tabs.find((x) => x.view.webContents.getURL().startsWith(url.replace(/\/$/, '')));
+  openInternal(page, section = '') {
+    const hash = /^[a-z]{1,20}$/.test(section) ? `#${section}` : '';
+    const base = `cubiq://${page}/`;
+    const url = base + hash;
+    const existing = this.tabs.find((x) => x.view.webContents.getURL().startsWith(base));
     if (existing) {
       this.activate(existing.id);
+      if (hash) existing.view.webContents.loadURL(url).catch(() => {}); // nur der Anker ändert sich – kein Neuladen
       return;
     }
     const tab = this.activeTab();
@@ -654,16 +686,20 @@ class CubiqWindow {
       items.push({ label: t('ctx.addWord'), click: () => wc.session.addWordToSpellCheckerDictionary(params.misspelledWord) });
       sep();
     }
+    // Webseiten dürfen keine lokalen Dateien oder internen Seiten öffnen – auch nicht über das Kontextmenü.
+    const openable = (u) => /^https?:/i.test(u) || (isInternal(u) && isInternal(wc.getURL()));
     if (params.linkURL && !/^javascript:/i.test(params.linkURL)) {
-      items.push({ label: t('ctx.openLinkTab'), click: () => this.createTab(params.linkURL, { active: false }) });
-      if (!this.isPrivate) items.push({ label: t('ctx.openLinkPrivate'), click: () => openWindow({ isPrivate: true, urls: [params.linkURL] }) });
+      if (openable(params.linkURL)) {
+        items.push({ label: t('ctx.openLinkTab'), click: () => this.createTab(params.linkURL, { active: false }) });
+        if (!this.isPrivate && /^https?:/i.test(params.linkURL)) items.push({ label: t('ctx.openLinkPrivate'), click: () => openWindow({ isPrivate: true, urls: [params.linkURL] }) });
+      }
       items.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(params.linkURL) });
       if (params.linkText && !params.selectionText) items.push({ label: t('ctx.copyLinkText'), click: () => clipboard.writeText(params.linkText) });
       sep();
     }
     if (params.mediaType === 'image' && params.srcURL) {
-      items.push({ label: t('ctx.openImage'), click: () => this.createTab(params.srcURL, { active: false }) });
-      items.push({ label: t('ctx.saveImage'), click: () => wc.downloadURL(params.srcURL) });
+      if (/^https?:/i.test(params.srcURL)) items.push({ label: t('ctx.openImage'), click: () => this.createTab(params.srcURL, { active: false }) });
+      if (/^(https?|data|blob):/i.test(params.srcURL)) items.push({ label: t('ctx.saveImage'), click: () => wc.downloadURL(params.srcURL) });
       items.push({ label: t('ctx.copyImage'), click: () => wc.copyImageAt(params.x, params.y) });
       items.push({ label: t('ctx.copyImageUrl'), click: () => clipboard.writeText(params.srcURL) });
       sep();

@@ -84,19 +84,24 @@ function emit() {
   if (emitTimer) return;
   emitTimer = setTimeout(() => {
     emitTimer = null;
-    events.emit('changed', summary());
+    events.emit('changed');
   }, 200);
 }
 
-function all() {
-  return [...items.values()].map((d) => d.info).sort((a, b) => b.started - a.started);
+// Downloads aus privaten Fenstern sind nur in privaten Fenstern zu sehen.
+function all(includePrivate = false) {
+  return [...items.values()]
+    .map((d) => d.info)
+    .filter((d) => includePrivate || !d.private)
+    .sort((a, b) => b.started - a.started);
 }
 
-function summary() {
-  const active = all().filter((d) => d.state === 'progressing');
+function summary(includePrivate = false) {
+  const list = all(includePrivate);
+  const active = list.filter((d) => d.state === 'progressing');
   const total = active.reduce((n, d) => n + (d.total || 0), 0);
   const received = active.reduce((n, d) => n + d.received, 0);
-  return { active: active.length, progress: total ? received / total : active.length ? -1 : 0, items: all().slice(0, 50) };
+  return { active: active.length, progress: total ? received / total : active.length ? -1 : 0, items: list.slice(0, 50) };
 }
 
 function action(id, what) {

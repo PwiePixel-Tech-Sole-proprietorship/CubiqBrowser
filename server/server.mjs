@@ -29,6 +29,10 @@ const BLOCKED_PORTS = new Set(
 const MAX_STREAMS = Number(process.env.MAX_STREAMS || 512);
 const MAX_CLIENTS_PER_TOKEN = Number(process.env.MAX_CLIENTS_PER_TOKEN || 8);
 const HIGH_WATER = 4 * 1024 * 1024;
+const CONNECT_TIMEOUT = 20000;
+// Kopfzeilen mit der Browser-Adresse (X-Real-IP, CF-Connecting-IP) gelten nur, wenn die Anfrage von einem Proxy im
+// eigenen Netz kommt (Caddy, cloudflared) – sonst könnte sie jeder frei erfinden. TRUST_PROXY=1 erzwingt es.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 
 const T = { OPEN: 1, OPEN_OK: 2, OPEN_FAIL: 3, DATA: 4, END: 5, PAUSE: 6, RESUME: 7 };
 
@@ -183,7 +187,7 @@ function handleTunnel(ws, entry, remote) {
   };
 
   const open = async (id, target) => {
-    if (streams.size >= MAX_STREAMS) return send(frame(T.OPEN_FAIL, id, 'Zu viele Verbindungen'));
+    if (streams.size + pending.size >= MAX_STREAMS) return send(frame(T.OPEN_FAIL, id, 'Zu viele Verbindungen'));
     let dest;
     pending.add(id);
     try {
@@ -195,16 +199,26 @@ function handleTunnel(ws, entry, remote) {
     if (!pending.delete(id) || ws.readyState !== ws.OPEN) return;
     const sock = net.connect({ host: dest.address, port: dest.port });
     sock.setNoDelay(true);
-    sock.setTimeout(120000);
+    // Zeitgrenze nur für den Verbindungsaufbau. Danach bleibt die Verbindung offen, solange beide Seiten wollen
+    // (Chats, Streams und WebSockets haben oft lange Pausen); Keep-Alive räumt tote Verbindungen ab.
+    sock.setTimeout(CONNECT_TIMEOUT);
     streams.set(id, sock);
     let connected = false;
     sock.on('connect', () => {
       connected = true;
+      sock.setTimeout(0);
+      sock.setKeepAlive(true, 30000);
       send(frame(T.OPEN_OK, id));
     });
     sock.on('data', (chunk) => send(frame(T.DATA, id, chunk)));
     sock.on('drain', () => send(frame(T.RESUME, id)));
-    sock.on('timeout', () => sock.destroy());
+    sock.on('timeout', () => {
+      if (!connected) {
+        streams.delete(id);
+        send(frame(T.OPEN_FAIL, id, 'ETIMEDOUT'));
+      }
+      sock.destroy();
+    });
     sock.on('error', (err) => {
       if (!connected) send(frame(T.OPEN_FAIL, id, err.code || 'Verbindung fehlgeschlagen'));
     });
@@ -284,7 +298,10 @@ function handleTunnel(ws, entry, remote) {
 const failed = new Map(); // IP -> { count, until }
 
 function clientIp(req) {
-  return (req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.socket.remoteAddress || '').toString();
+  const peer = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (!TRUST_PROXY && !(net.isIP(peer) && isPrivateIp(peer))) return peer;
+  const given = (req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || '').toString().trim();
+  return net.isIP(given) ? given : peer;
 }
 
 const server = http.createServer((req, res) => {
@@ -300,21 +317,25 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2 * 1024 * 1024 });
 
 server.on('upgrade', (req, socket, head) => {
-  const ip = clientIp(req);
+  // Bricht die Gegenseite mitten in einer Ablehnung ab, darf das den Server nicht beenden.
+  socket.on('error', () => {});
   const reject = (code, text) => {
     socket.end(`HTTP/1.1 ${code} ${text}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
   };
-  if (new URL(req.url, 'http://x').pathname !== '/tunnel') return reject(404, 'Not Found');
+  // Pfad ohne URL-Parser prüfen – kaputte Adressen (z. B. „//[“) würden ihn zum Absturz bringen.
+  if (String(req.url || '').split('?')[0] !== '/tunnel') return reject(404, 'Not Found');
 
-  const f = failed.get(ip);
-  if (f && f.until > Date.now()) return reject(429, 'Too Many Requests');
-
-  const auth = req.headers.authorization || '';
+  const ip = clientIp(req);
+  const auth = String(req.headers.authorization || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const entry = findToken(token);
   if (!entry) {
+    // Sperre nach Fehlversuchen: trifft nur Anfragen mit falschem Schlüssel – wer den richtigen hat, kommt immer durch.
+    const f = failed.get(ip);
+    if (f && f.until > Date.now()) return reject(429, 'Too Many Requests');
     const count = (f?.count || 0) + 1;
     failed.set(ip, { count, until: count >= 5 ? Date.now() + 10 * 60 * 1000 : 0 });
+    if (failed.size > 20000) failed.delete(failed.keys().next().value);
     log(`abgewiesen: falscher Schlüssel von ${ip}`);
     return reject(401, 'Unauthorized');
   }
@@ -339,6 +360,10 @@ server.listen(PORT, HOST, () => {
   const n = readTokens().length + envTokens().length;
   log(`Cubiq VPN ${VERSION} läuft auf ${HOST}:${PORT} – ${n} Zugangsschlüssel${n ? '' : ' (noch keiner! node server.mjs token add <Name>)'}`);
 });
+
+// Netz unter dem Seil: Ein unerwarteter Fehler in einer einzelnen Verbindung beendet nicht alle Tunnel.
+process.on('uncaughtException', (err) => log('Unerwarteter Fehler:', err && err.message));
+process.on('unhandledRejection', (err) => log('Unerwarteter Fehler:', err && err.message));
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {

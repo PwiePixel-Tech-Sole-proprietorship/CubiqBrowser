@@ -109,20 +109,32 @@ function permissionLabel(permission, details) {
   return i18n.has(`perm.${permission}`) ? t(`perm.${permission}`) : permission;
 }
 
+function httpOrigin(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.origin : '';
+  } catch {
+    return '';
+  }
+}
+
+// Merkschlüssel: Kamera und Mikrofon getrennt, damit eine Erlaubnis fürs Mikrofon nicht auch die Kamera freigibt.
+function permissionKeys(partition, origin, permission, mediaTypes) {
+  if (permission !== 'media') return [`${partition}|${origin}|${permission}`];
+  const kinds = (mediaTypes && mediaTypes.length ? mediaTypes : ['audio', 'video']).filter((k) => k === 'audio' || k === 'video');
+  return (kinds.length ? kinds : ['audio', 'video']).map((kind) => `${partition}|${origin}|media:${kind}`);
+}
+
 function setupPermissions(ses, partition) {
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
-    const origin = (() => {
-      try {
-        return new URL(details.requestingUrl || wc.getURL()).origin;
-      } catch {
-        return '';
-      }
-    })();
-    if (origin.startsWith('cubiq:')) return callback(false);
     if (ALWAYS.has(permission)) return callback(true);
     if (!ASK.has(permission)) return callback(false);
-    const key = `${partition}|${origin}|${permission}`;
-    if (permissionMemory.has(key)) return callback(permissionMemory.get(key));
+    // Fragt ein eingebetteter Rahmen ohne eigene Adresse (srcdoc, about:blank, data:), zählt die Seite im Tab –
+    // sie wird angezeigt und gemerkt. Interne Seiten und alles ohne http(s)-Adresse bekommen nichts.
+    const origin = httpOrigin(details.requestingUrl) || httpOrigin(wc.getURL());
+    if (!origin) return callback(false);
+    const keys = permissionKeys(partition, origin, permission, details.mediaTypes);
+    if (keys.every((k) => permissionMemory.has(k))) return callback(keys.every((k) => permissionMemory.get(k)));
     const win = BrowserWindow.fromWebContents(wc) || BrowserWindow.getFocusedWindow();
     const host = origin.replace(/^https?:\/\//, '');
     const { response, checkboxChecked } = await dialog.showMessageBox(win, {
@@ -136,20 +148,17 @@ function setupPermissions(ses, partition) {
       checkboxChecked: true,
     });
     const allowed = response === 0;
-    if (checkboxChecked) permissionMemory.set(key, allowed);
+    if (checkboxChecked) for (const k of keys) permissionMemory.set(k, allowed);
     callback(allowed);
   });
 
-  ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
     if (ALWAYS.has(permission)) return true;
     if (!ASK.has(permission)) return true;
-    let origin = requestingOrigin;
-    try {
-      origin = new URL(requestingOrigin).origin;
-    } catch {
-      /* egal */
-    }
-    return permissionMemory.get(`${partition}|${origin}|${permission}`) === true;
+    const origin = httpOrigin(requestingOrigin) || (wc ? httpOrigin(wc.getURL()) : '');
+    if (!origin) return false;
+    const kinds = permission === 'media' && details && details.mediaType && details.mediaType !== 'unknown' ? [details.mediaType] : null;
+    return permissionKeys(partition, origin, permission, kinds).every((k) => permissionMemory.get(k) === true);
   });
 }
 
@@ -203,8 +212,12 @@ function tunnelGet(url, timeout, max, redirects) {
     const auth = 'Basic ' + Buffer.from(`${vpn.auth.user}:${vpn.auth.pass}`).toString('base64');
     const target = `${u.hostname}:${u.port || 443}`;
     const req = http.request({ host: '127.0.0.1', port: vpn.port, method: 'CONNECT', path: target, headers: { 'Proxy-Authorization': auth, Host: target } });
+    let secure = null;
     const timer = setTimeout(() => {
-      req.destroy(new Error('Zeitüberschreitung'));
+      const err = new Error('Zeitüberschreitung');
+      req.destroy(err);
+      if (secure) secure.destroy(err);
+      reject(err);
     }, timeout);
     req.on('error', (err) => {
       clearTimeout(timer);
@@ -216,7 +229,11 @@ function tunnelGet(url, timeout, max, redirects) {
         socket.destroy();
         return reject(new Error(`VPN: ${res.statusCode}`));
       }
-      const secure = tls.connect({ socket, servername: u.hostname });
+      secure = tls.connect({ socket, servername: u.hostname });
+      secure.on('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
       const r = https.request(
         {
           host: u.hostname,
@@ -285,6 +302,55 @@ function proxyReady(ses) {
   return proxyApplied.get(ses) || Promise.resolve();
 }
 
+// Die Oberfläche (Tab-Leiste, Menüs) läuft in einer eigenen Sitzung, die nichts aus dem Netz laden kann – so kann
+// von dort nichts am VPN oder am privaten Modus vorbeigehen.
+let uiSes = null;
+function uiSession() {
+  if (uiSes) return uiSes;
+  uiSes = session.fromPartition('cubiq-ui');
+  uiSes.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !/^(file|data|devtools|chrome-devtools|blob):/i.test(details.url) });
+  });
+  uiSes.setPermissionRequestHandler((wc, permission, callback) => callback(false));
+  return uiSes;
+}
+
+// Seiten-Symbol über die Sitzung des Tabs holen und als data:-Adresse zurückgeben (höchstens 200 KB).
+const iconCache = new Map(); // `${Sitzung}|${Adresse}` -> data:-Adresse
+const ICON_MAX = 200 * 1024;
+let sessionIds = 0;
+const sessionKeys = new WeakMap();
+
+async function fetchIcon(ses, src) {
+  if (!src) return null;
+  if (src.startsWith('data:')) return /^data:image\//i.test(src) && src.length < ICON_MAX * 1.4 ? src : null;
+  if (!/^https?:/i.test(src)) return null;
+  if (!sessionKeys.has(ses)) sessionKeys.set(ses, ++sessionIds);
+  const key = `${sessionKeys.get(ses)}|${src}`;
+  if (iconCache.has(key)) return iconCache.get(key);
+  let icon = null;
+  try {
+    await proxyReady(ses);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await ses.fetch(src, { signal: ctrl.signal, credentials: 'omit' }).finally(() => clearTimeout(timer));
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const declared = Number(res.headers.get('content-length') || 0);
+    if (res.ok && declared <= ICON_MAX && (/^image\//.test(type) || /\.(ico|png|svg|gif|jpe?g|webp)(\?|$)/i.test(src))) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length && buf.length <= ICON_MAX) {
+        const mime = /^image\//.test(type) ? type : src.toLowerCase().includes('.svg') ? 'image/svg+xml' : 'image/x-icon';
+        icon = `data:${mime};base64,${buf.toString('base64')}`;
+      }
+    }
+  } catch {
+    icon = null;
+  }
+  iconCache.set(key, icon);
+  if (iconCache.size > 300) iconCache.delete(iconCache.keys().next().value);
+  return icon;
+}
+
 function mainSession() {
   return configure(session.fromPartition(MAIN_PARTITION), MAIN_PARTITION);
 }
@@ -296,6 +362,7 @@ function privateSession() {
 
 function releaseSession(ses) {
   configured.delete(ses);
+  iconCache.clear();
   ses.clearStorageData().catch(() => {});
   ses.clearCache().catch(() => {});
 }
@@ -310,6 +377,7 @@ async function clearBrowsingData({ history = false, cookies = false, cache = fal
     forgetPermissions();
   }
   if (cache) {
+    iconCache.clear();
     await ses.clearCache();
     await ses.clearCodeCaches({});
     await ses.clearHostResolverCache();
@@ -321,6 +389,8 @@ module.exports = {
   cleanUserAgent,
   mainSession,
   privateSession,
+  uiSession,
+  fetchIcon,
   releaseSession,
   applyProxyAll,
   proxyReady,
