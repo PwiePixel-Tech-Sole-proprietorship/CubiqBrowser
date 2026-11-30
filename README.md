@@ -61,8 +61,12 @@ Das Schild-Symbol in der Adressleiste. Cubiq Shield
 - **blockt Anfragen an bekannte Werbe- und Tracking-Dienste** – nach einer eingebauten Liste
   ([`src/main/blocklist.js`](src/main/blocklist.js)), Subdomains inklusive. Geblockt werden nur Anfragen, die eine Seite
   an fremde Dienste schickt, nie die Seite selbst;
-- kann zusätzlich eine **Filterliste im Hosts-Format** verwenden (Vorgabe: die Liste von StevenBlack). Sie wird nur
-  geladen, wenn du sie einschaltest, die Adresse änderst oder auf „Jetzt aktualisieren“ klickst – nie von selbst;
+- nutzt dazu eine große **Filterliste** (Vorgabe: die Liste von StevenBlack; Hosts-Format oder Regeln der Form
+  `||rechner^`). Sie ist von Haus aus an, wird kurz nach dem Start geladen und alle drei Tage aufgefrischt –
+  abschaltbar unter Einstellungen → Cubiq Shield;
+- **blendet Werbeflächen aus**, die nach dem Blocken leer auf der Seite stehen bleiben würden (nur eindeutige
+  Kennzeichen der großen Werbenetzwerke). Werbung, die eine Seite selbst im Video abspielt (z. B. YouTube), wird
+  nicht entfernt;
 - **blockt Drittanbieter-Cookies** (eingebettete fremde Anbieter können keine Cookies setzen oder lesen);
 - lädt Seiten **nur verschlüsselt (HTTPS-Only)** – kann eine Seite das nicht, erscheint ein Hinweis, und du kannst für
   sie eine Ausnahme erlauben;
@@ -249,8 +253,9 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
 
 - **Suchvorschläge:** Was du in die Adressleiste tippst, geht an die gewählte Suchmaschine. Abschaltbar unter
   Einstellungen → Suche; dann kommen Vorschläge nur aus Verlauf und Lesezeichen.
-- **Zusatz-Filterliste:** nur wenn eingeschaltet, und nur beim Einschalten oder auf Knopfdruck – ein Abruf der
-  eingetragenen Adresse (Vorgabe: `raw.githubusercontent.com`).
+- **Filterliste:** solange sie eingeschaltet ist (Vorgabe: an) – ein Abruf der eingetragenen Adresse kurz nach dem
+  Start, wenn die Liste fehlt oder älter als drei Tage ist, sowie auf Knopfdruck (Vorgabe:
+  `raw.githubusercontent.com`). Abschaltbar unter Einstellungen → Cubiq Shield.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
 - **DNS-over-HTTPS:** Chromium läuft im Modus „automatic“ – Namen werden verschlüsselt über Quad9
   (`dns.quad9.net`) bzw. Cloudflare (`cloudflare-dns.com`) aufgelöst, sonst über das DNS des Systems. Mit Cubiq VPN

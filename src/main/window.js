@@ -362,6 +362,11 @@ class CubiqWindow {
       tab.view.setBackgroundColor(isInternal(event.url) ? PAGE_DARK : PAGE_LIGHT);
       this.update(tab);
     });
+    // Werbeflächen ausblenden, die nach dem Blocken leer stehen bleiben würden (nur wenn Shield für die Seite an ist).
+    wc.on('dom-ready', () => {
+      const css = shield.cosmeticCssFor(wc.getURL());
+      if (css) wc.insertCSS(css, { cssOrigin: 'user' }).catch(() => {});
+    });
     wc.on('did-start-loading', () => {
       tab.loading = true;
       this.update(tab);

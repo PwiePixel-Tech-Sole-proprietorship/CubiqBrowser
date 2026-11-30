@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS = {
   httpsOnly: true,
   gpc: true,
   clearOnExit: false,
-  filterListEnabled: false,
+  filterListEnabled: true,
   filterListUrl: 'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts',
   filterListUpdated: 0,
   filterListCount: 0,
@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
   vpnAutoConnect: false,
   vpnServer: null,
   vpnServers: [], // { id, name, url, token (verschlüsselt, base64), location }
+  settingsVersion: 2,
 };
 
 const DEFAULT_SHORTCUTS = [
@@ -54,7 +55,14 @@ function id() {
 }
 
 function init() {
+  const stored = store.load('settings', {});
   settings = store.load('settings', DEFAULT_SETTINGS);
+  // Ab Version 2 ist die große Filterliste Teil des Werbeblockers und von Haus aus an (einmalig umstellen).
+  if (!(Number(stored.settingsVersion) >= 2)) {
+    settings.filterListEnabled = true;
+    settings.settingsVersion = 2;
+    store.save('settings', () => settings);
+  }
   // Jede Einstellung muss den Typ ihrer Vorgabe haben – sonst gilt die Vorgabe (beschädigte oder fremde Datei).
   for (const [key, def] of Object.entries(DEFAULT_SETTINGS)) {
     const v = settings[key];
