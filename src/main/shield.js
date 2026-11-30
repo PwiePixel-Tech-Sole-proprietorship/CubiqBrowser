@@ -19,6 +19,8 @@ const upgradedPerTab = new Map(); // webContentsId -> Host, der auf HTTPS umgest
 
 // Wird von tabs.js gesetzt: liefert die Adresse der Hauptseite eines Tabs.
 let topUrlOf = () => null;
+// Ziel einer gerade laufenden Navigation des Tabs (oder null).
+let pendingUrlOf = () => null;
 
 // Häufige zweiteilige Endungen, damit „bbc.co.uk“ eine Seite ist und nicht „co.uk“.
 const MULTI = new Set([
@@ -149,9 +151,21 @@ function attach(session) {
     const url = details.url;
 
     // Interne Dateien (cubiq://) gibt es nur für interne Seiten – Webseiten können sie weder laden noch einbetten.
+    // Streng: Rahmen, Tab-Adresse und eine gerade laufende Navigation müssen alle intern sein.
     if (url.startsWith('cubiq:') && details.resourceType !== 'mainFrame') {
-      const top = topUrlFor(details);
-      if (!top || !top.startsWith('cubiq:')) return callback({ cancel: true });
+      const seen = [];
+      try {
+        const top = details.frame && details.frame.top;
+        if (top && top.url) seen.push(top.url);
+      } catch {
+        /* Rahmen ist schon weg */
+      }
+      if (details.webContentsId != null) {
+        seen.push(topUrlOf(details.webContentsId) || '');
+        const pending = pendingUrlOf(details.webContentsId);
+        if (pending) seen.push(pending);
+      }
+      if (!seen.length || !seen.every((u) => u.startsWith('cubiq:'))) return callback({ cancel: true });
     }
 
     if (details.resourceType === 'mainFrame' && details.webContentsId != null) methodPerTab.set(details.webContentsId, details.method);
@@ -376,6 +390,7 @@ module.exports = {
   events,
   attach,
   setTopUrlResolver: (fn) => (topUrlOf = fn),
+  setPendingResolver: (fn) => (pendingUrlOf = fn),
   siteOf,
   hostOf,
   isLocalHost,

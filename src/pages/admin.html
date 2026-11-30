@@ -12,7 +12,7 @@
   <script src="cubiq://res/admin.js" defer></script>
 </head>
 <body>
-  <!-- Admin-Bereich des Cubiq Browsers: VPN-Server, Add-ons und das Admin-Passwort.
+  <!-- Admin-Bereich des Cubiq Browsers: VPN-Server, Add-ons (mit Prüfliste) und das Admin-Passwort.
        Texte kommen aus admin.js (Deutsch/Englisch), Werte über window.cubiq. Aufbau und Bausteine wie in den Einstellungen. -->
   <div class="set-backdrop cube-bg" aria-hidden="true"></div>
 
@@ -90,7 +90,7 @@
 
       <nav class="set-nav" id="nav" data-i18n-aria="adm.nav.label" aria-label="Abschnitte">
         <a href="#vpn" data-nav="vpn"><svg class="icon"><use href="#i-server"/></svg><span data-i18n="adm.nav.vpn">VPN-Server</span></a>
-        <a href="#addons" data-nav="addons"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span></a>
+        <a href="#addons" data-nav="addons"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span><span class="adm-count" id="nav-review" aria-hidden="true" hidden></span></a>
         <a href="#access" data-nav="access"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="adm.nav.access">Zugang</span></a>
       </nav>
     </aside>
@@ -168,6 +168,13 @@
         <h2 class="set-title" id="h-addons" tabindex="-1"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span></h2>
         <p class="set-lead" data-i18n="adm.addons.lead"></p>
 
+        <!-- Zur Prüfung: Add-ons, die Nutzer hochgeladen haben – aktiv erst nach der Freigabe -->
+        <h3 class="set-subtitle adm-subtitle-first adm-subtitle-count" id="h-review"><span data-i18n="adm.review.title">Zur Prüfung</span><span class="adm-count" id="review-count" hidden></span></h3>
+        <p class="adm-review-lead" id="review-lead" data-i18n="adm.review.lead" hidden></p>
+        <ul class="addon-list" id="review-list" aria-labelledby="h-review" tabindex="-1" hidden></ul>
+        <p class="card set-empty adm-review-empty" id="review-empty" hidden><svg class="icon"><use href="#i-shieldCheck"/></svg><span data-i18n="adm.review.empty">Nichts zu prüfen</span></p>
+
+        <h3 class="set-subtitle" data-i18n="adm.addons.installTitle">Selbst installieren</h3>
         <div class="adm-callout" role="note">
           <svg class="icon"><use href="#i-warn"/></svg>
           <div>
@@ -183,10 +190,11 @@
             <span class="muted" id="addon-busy" role="status" hidden data-i18n="adm.addons.installing"></span>
           </div>
           <p class="field-hint" data-i18n="adm.addons.installHint"></p>
+          <p class="field-hint"><span data-i18n="adm.addons.uploadHint"></span> <code class="mono adm-path">cubiq://addons</code> <span data-i18n="adm.addons.uploadHint2"></span></p>
           <p class="row-note error" id="addon-error" role="alert" hidden></p>
         </div>
 
-        <h3 class="set-subtitle" id="h-addon-list" data-i18n="adm.addons.list">Installierte Add-ons</h3>
+        <h3 class="set-subtitle" id="h-addon-list" data-i18n="adm.addons.list">Freigegebene Add-ons</h3>
         <ul class="addon-list" id="addon-list" aria-labelledby="h-addon-list" tabindex="-1"></ul>
         <p class="card set-empty" id="addon-empty" data-i18n="adm.addons.empty" hidden></p>
 
@@ -248,9 +256,10 @@
   </div>
 
   <!-- Rückfrage vor Dingen, die sich nicht zurücknehmen lassen -->
-  <dialog class="set-dialog" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <dialog class="set-dialog" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text confirm-list">
     <h2 class="set-dialog-title" id="confirm-title"></h2>
     <p class="set-dialog-text" id="confirm-text"></p>
+    <ul class="set-dialog-list" id="confirm-list" hidden></ul>
     <div class="set-dialog-actions">
       <button class="btn" id="confirm-cancel" type="button" data-i18n="adm.cancel">Abbrechen</button>
       <button class="btn btn-danger" id="confirm-ok" type="button"></button>

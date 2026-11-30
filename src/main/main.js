@@ -110,6 +110,14 @@ function start() {
       const other = webContents.fromId(wcId);
       return other && !other.isDestroyed() ? other.getURL() : null;
     });
+    shield.setPendingResolver((wcId) => {
+      let pending = null;
+      win.eachTab((tab) => {
+        const wc = tab.view.webContents;
+        if (!wc.isDestroyed() && wc.id === wcId) pending = tab.pendingUrl || null;
+      });
+      return pending;
+    });
     ipc.register();
 
     ipc.applyResolver();

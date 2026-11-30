@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="adp.title">Add-ons</title>
+  <link rel="stylesheet" href="cubiq://res/cubiq.css">
+  <link rel="stylesheet" href="cubiq://res/lists.css">
+  <link rel="stylesheet" href="cubiq://res/addons.css">
+  <script src="cubiq://shared/i18n.js"></script>
+  <script src="cubiq://res/icons.svg.js"></script>
+  <script src="cubiq://res/addons.js" defer></script>
+</head>
+<body>
+  <!-- Add-ons des Cubiq Browsers: hochladen, Stand der Prüfung ansehen, freigegebene Add-ons ein- und ausschalten.
+       Texte kommen aus addons.js (Deutsch/Englisch), Daten über window.cubiq. -->
+  <div class="lp-backdrop cube-bg" aria-hidden="true"></div>
+
+  <header class="lp-top">
+    <div class="lp-top-inner">
+      <div class="lp-brand">
+        <img src="cubiq://res/logo-64.png" width="36" height="36" alt="">
+        <div>
+          <span class="kicker">Cubiq Browser</span>
+          <h1 class="heading" data-i18n="adp.title">Add-ons</h1>
+        </div>
+      </div>
+      <div class="lp-tools" id="tools" hidden>
+        <div class="lp-search" role="search">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input" id="search" type="text" maxlength="200" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" enterkeyhint="search"
+                 data-i18n-placeholder="adp.search" data-i18n-aria="adp.search" placeholder="Add-ons durchsuchen">
+          <button class="btn-icon lp-search-clear" id="search-clear" type="button" hidden
+                  data-i18n-title="adp.searchClear" data-i18n-aria="adp.searchClear">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="lp">
+    <p class="lp-summary" id="summary" role="status" aria-live="polite"></p>
+    <div class="lp-alert ao-alert" id="alert" role="alert" hidden>
+      <span id="alert-text"></span>
+      <button class="btn btn-sm" id="alert-retry" type="button" data-i18n="adp.retry">Erneut versuchen</button>
+    </div>
+
+    <!-- Hochladen: Das darf jeder. Aktiv wird ein Add-on erst nach Prüfung und Freigabe. -->
+    <section class="card ao-upload" id="upload" aria-labelledby="upload-title">
+      <div class="ao-upload-icon" aria-hidden="true"><svg class="icon"><use href="#i-puzzle"/></svg></div>
+      <div class="ao-upload-body">
+        <h2 class="ao-upload-title" id="upload-title" data-i18n="adp.uploadTitle">Add-on hochladen</h2>
+        <p class="ao-upload-text" id="upload-text" data-i18n="adp.uploadText"></p>
+        <div class="ao-upload-actions">
+          <button class="btn btn-primary" id="upload-folder" type="button" data-upload="addons.submitFolder" aria-describedby="upload-text">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-folder"/></svg>
+            <span data-i18n="adp.uploadFolder">Ordner auswählen</span>
+          </button>
+          <button class="btn" id="upload-file" type="button" data-upload="addons.submitFile" aria-describedby="upload-text">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-file"/></svg>
+            <span data-i18n="adp.uploadFile">Datei auswählen (.zip, .crx, .xpi)</span>
+          </button>
+        </div>
+        <p class="ao-upload-hint" data-i18n="adp.uploadHint"></p>
+        <p class="ao-upload-busy" id="upload-busy" role="status" hidden>
+          <span class="lp-spinner" aria-hidden="true"></span>
+          <span data-i18n="adp.uploading">Add-on wird hochgeladen und geprüft …</span>
+        </p>
+        <p class="ao-upload-error" id="upload-error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <div id="content" hidden>
+      <!-- Freigegebene Add-ons -->
+      <section class="ao-section" id="approved" aria-labelledby="approved-title">
+        <h2 class="lp-day" id="approved-title" tabindex="-1"><span class="ao-day-text" data-i18n="adp.approvedTitle">Deine Add-ons</span><span id="approved-count"></span></h2>
+        <ul class="ao-list" id="approved-list" hidden aria-labelledby="approved-title"></ul>
+        <div class="card ao-empty" id="approved-empty" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-blocks"/></svg>
+          <div>
+            <p class="ao-empty-title" data-i18n="adp.approvedEmptyTitle">Noch keine Add-ons</p>
+            <p class="ao-empty-text" id="approved-empty-text"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hochgeladen, aber noch nicht freigegeben -->
+      <section class="ao-section" id="pending" aria-labelledby="pending-title">
+        <h2 class="lp-day" id="pending-title" tabindex="-1"><span class="ao-day-text" data-i18n="adp.pendingTitle">In Prüfung</span><span id="pending-count"></span></h2>
+        <p class="ao-section-desc" id="pending-desc" data-i18n="adp.pendingDesc"></p>
+        <ul class="ao-list" id="pending-list" hidden aria-labelledby="pending-title"></ul>
+        <p class="card ao-empty ao-empty-plain" id="pending-empty" hidden data-i18n="adp.pendingEmpty"></p>
+      </section>
+
+      <!-- Suche ohne Treffer -->
+      <div class="lp-empty" id="none" hidden>
+        <div class="lp-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-search"/></svg></div>
+        <h2 class="lp-empty-title" data-i18n="adp.noneTitle">Nichts gefunden</h2>
+        <p class="lp-empty-text" id="none-text"></p>
+        <button class="btn" id="none-reset" type="button" data-i18n="adp.resetSearch">Suche zurücksetzen</button>
+      </div>
+    </div>
+
+    <!-- Für alle, die selbst eines schreiben wollen -->
+    <aside class="ao-note" id="develop" aria-labelledby="develop-title">
+      <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
+      <div class="ao-note-body">
+        <h2 class="ao-note-title" id="develop-title" data-i18n="adp.devTitle">Eigenes Add-on schreiben</h2>
+        <p data-i18n="adp.devFormat"></p>
+        <p data-i18n="adp.devSupported"></p>
+        <p data-i18n="adp.devDocs"></p>
+        <ul class="ao-paths" data-i18n-aria="adp.devPaths">
+          <li class="mono">docs/ADDONS.md</li>
+          <li class="mono">addons/beispiel-lesehilfe</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Rückfrage vor dem Zurückziehen -->
+  <dialog class="lp-dialog" id="withdraw-dialog" aria-labelledby="withdraw-title" aria-describedby="withdraw-text">
+    <form class="lp-dialog-form" id="withdraw-form" novalidate>
+      <div class="lp-dialog-head">
+        <h2 class="lp-dialog-title" id="withdraw-title"></h2>
+        <button class="btn-icon" id="withdraw-close" type="button" data-i18n-title="ui.close" data-i18n-aria="ui.close">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <p class="ao-confirm-text" id="withdraw-text" data-i18n="adp.withdrawText"></p>
+      <p class="lp-dialog-error" id="withdraw-error" role="alert" hidden></p>
+      <div class="lp-dialog-actions">
+        <button class="btn btn-ghost" id="withdraw-cancel" type="button" data-i18n="adp.cancel">Abbrechen</button>
+        <button class="btn btn-danger" id="withdraw-submit" type="submit">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"/></svg>
+          <span data-i18n="adp.withdraw">Zurückziehen</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast lp-toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

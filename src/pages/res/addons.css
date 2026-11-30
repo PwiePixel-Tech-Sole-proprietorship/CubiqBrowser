@@ -1,0 +1,435 @@
+/* Cubiq Browser – Add-on-Seite (cubiq://addons). Baut auf lists.css auf (Kopf, Suche, Dialoge). */
+
+.ao-alert {
+  margin-bottom: 1rem;
+}
+
+/* ---------------------------------------------------------------- Hochladen */
+
+.ao-upload {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem;
+  margin-bottom: 1.75rem;
+  background:
+    radial-gradient(420px 160px at 0 0, color-mix(in srgb, var(--color-primary-500) 12%, transparent), transparent),
+    var(--color-base-900);
+}
+.ao-upload-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-primary-600) 24%, var(--color-base-900));
+  color: var(--color-primary-300);
+}
+.ao-upload-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+.ao-upload-body {
+  min-width: 0;
+  flex: 1;
+}
+.ao-upload-title {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--color-base-50);
+}
+.ao-upload-text {
+  margin-top: 0.3rem;
+  color: var(--color-base-300);
+  max-width: 62ch;
+}
+.ao-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.ao-upload-hint {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-base-400);
+}
+.ao-upload-busy {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--color-caution-300);
+  font-size: 0.875rem;
+}
+.ao-upload-error,
+.ao-error {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- Abschnitte und Karten */
+
+.ao-section {
+  margin-bottom: 1.75rem;
+}
+.ao-day-text {
+  margin-right: 0.5rem;
+}
+.ao-section-desc {
+  margin: 0.15rem 0 0.75rem;
+  color: var(--color-base-400);
+  font-size: 0.875rem;
+}
+.ao-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.ao-card {
+  border: 1px solid var(--color-base-800);
+  border-radius: 0.75rem;
+  background: var(--color-base-900);
+  padding: 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.ao-card.is-new {
+  border-color: color-mix(in srgb, var(--color-primary-500) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-500) 16%, transparent);
+}
+.ao-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+.ao-tile {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-size: 1rem;
+  overflow: hidden;
+}
+.ao-text {
+  flex: 1;
+  min-width: 0;
+}
+.ao-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+.ao-name-text {
+  font-weight: 650;
+  color: var(--color-base-50);
+  overflow-wrap: anywhere;
+}
+.ao-desc {
+  margin-top: 0.2rem;
+  color: var(--color-base-300);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.ao-desc.is-none {
+  color: var(--color-base-500);
+}
+.ao-meta {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--color-base-500);
+}
+.ao-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-base-800);
+}
+.ao-withdraw {
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- Berechtigungen */
+
+.ao-noperms {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-base-500);
+}
+.ao-perms {
+  margin-top: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-base-850);
+}
+.ao-perms-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-base-200);
+  border-radius: 0.5rem;
+}
+.ao-perms-summary::-webkit-details-marker {
+  display: none;
+}
+.ao-perms-chevron {
+  display: inline-flex;
+  color: var(--color-base-400);
+  transition: transform 0.15s;
+}
+.ao-perms[open] .ao-perms-chevron {
+  transform: rotate(180deg);
+}
+.ao-perms-count {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--color-base-700);
+  color: var(--color-base-200);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.ao-perms-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.1rem 0.7rem 0.75rem;
+}
+.ao-perms-title {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-base-400);
+}
+.ao-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.ao-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--color-base-700);
+  background: var(--color-base-900);
+  color: var(--color-base-200);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.ao-chip-warn {
+  border-color: color-mix(in srgb, var(--color-caution-400) 50%, transparent);
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+.ao-chip-more {
+  border-style: dashed;
+  color: var(--color-base-400);
+  font-family: var(--font-sans);
+}
+
+/* ---------------------------------------------------------------- Ergebnis der Prüfung */
+
+.ao-report {
+  margin-top: 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--color-base-800);
+  background: var(--color-base-850);
+  padding: 0.75rem;
+}
+.ao-report.is-ok {
+  border-color: color-mix(in srgb, var(--color-live-400) 28%, transparent);
+}
+.ao-report.is-review {
+  border-color: color-mix(in srgb, var(--color-caution-400) 36%, transparent);
+}
+.ao-report.is-risky {
+  border-color: color-mix(in srgb, var(--color-danger-400) 45%, transparent);
+}
+.ao-report-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.ao-report-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--color-base-800);
+  color: var(--color-base-300);
+}
+.ao-report.is-ok .ao-report-icon {
+  background: var(--color-live-900);
+  color: var(--color-live-300);
+}
+.ao-report.is-review .ao-report-icon {
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.ao-report.is-risky .ao-report-icon {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+.ao-report-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.ao-report-label {
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-base-400);
+}
+.ao-report-verdict {
+  color: var(--color-base-50);
+}
+.ao-report-figures {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--color-base-400);
+  font-variant-numeric: tabular-nums;
+}
+.ao-findings {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.ao-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-base-200);
+}
+.ao-finding.is-clear {
+  color: var(--color-live-300);
+}
+.ao-finding-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ao-level {
+  flex-shrink: 0;
+  min-width: 4.6rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.35rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: var(--color-base-700);
+  color: var(--color-base-200);
+}
+.ao-level.is-warn {
+  background: var(--color-caution-900);
+  color: var(--color-caution-300);
+}
+.ao-level.is-danger {
+  background: var(--color-danger-900);
+  color: var(--color-danger-300);
+}
+
+/* ---------------------------------------------------------------- Leere Zustände, Hinweise */
+
+.ao-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem;
+  color: var(--color-base-300);
+}
+.ao-empty > .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--color-primary-300);
+}
+.ao-empty-plain {
+  display: block;
+  color: var(--color-base-400);
+  font-size: 0.875rem;
+}
+.ao-empty-title {
+  font-weight: 600;
+  color: var(--color-base-50);
+}
+.ao-empty-text {
+  font-size: 0.875rem;
+  color: var(--color-base-400);
+}
+
+.ao-note {
+  display: flex;
+  gap: 0.85rem;
+  margin: 2rem 0 3rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--color-base-700);
+  color: var(--color-base-300);
+  font-size: 0.875rem;
+}
+.ao-note > .icon {
+  margin-top: 0.15rem;
+  color: var(--color-primary-300);
+}
+.ao-note-body {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ao-note-title {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--color-base-50);
+}
+.ao-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.ao-paths li {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--color-base-850);
+  color: var(--color-base-200);
+  font-size: 0.75rem;
+}
+.ao-confirm-text {
+  color: var(--color-base-300);
+}
+
+@media (max-width: 560px) {
+  .ao-upload {
+    flex-direction: column;
+  }
+  .ao-report-figures {
+    margin-left: 0;
+    width: 100%;
+  }
+  .ao-withdraw {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ao-card,
+  .ao-perms-chevron {
+    transition: none;
+  }
+}

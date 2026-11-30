@@ -29,7 +29,7 @@ CubiqI18n.add({
     'nt.shieldSince': 'Tracker und Werbung geblockt seit {date}',
     'nt.vpnVia': 'Webseiten sehen die IP von {server} – nicht deine.',
     'nt.vpnOffHint': 'Webseiten sehen gerade deine eigene IP-Adresse.',
-    'nt.vpnNoServer': 'Noch kein Server eingetragen. Cubiq VPN läuft über deinen eigenen Server.',
+    'nt.vpnNoServer': 'Für diesen Browser ist noch kein VPN-Server eingerichtet.',
     'nt.vpnConnecting': 'Der Tunnel zu {server} wird aufgebaut.',
     'nt.vpnErrAuth': 'Der Server hat den Zugangsschlüssel abgelehnt. Prüfe ihn in den Einstellungen.',
     'nt.vpnErrRetry': 'Der Server ist gerade nicht erreichbar. Bis der Tunnel steht, geht nichts an ihm vorbei.',
@@ -65,7 +65,7 @@ CubiqI18n.add({
     'nt.shieldSince': 'trackers and ads blocked since {date}',
     'nt.vpnVia': 'Websites see the IP of {server} – not yours.',
     'nt.vpnOffHint': 'Websites currently see your own IP address.',
-    'nt.vpnNoServer': 'No server added yet. Cubiq VPN runs through your own server.',
+    'nt.vpnNoServer': 'No VPN server has been set up for this browser yet.',
     'nt.vpnConnecting': 'Setting up the tunnel to {server}.',
     'nt.vpnErrAuth': 'The server rejected the access key. Check it in the settings.',
     'nt.vpnErrRetry': 'The server cannot be reached right now. Until the tunnel is up, nothing bypasses it.',
@@ -499,7 +499,7 @@ function renderVpn() {
   // Ein Knopf, drei Aufgaben: Server hinzufügen, verbinden oder trennen.
   const kind = !servers.length ? 'setup' : enabled ? 'disconnect' : 'connect';
   action.dataset.action = kind;
-  action.textContent = t(kind === 'setup' ? 'vpn.addServer' : kind === 'connect' ? 'vpn.connect' : 'vpn.disconnect');
+  action.textContent = t(kind === 'setup' ? 'vpn.manage' : kind === 'connect' ? 'vpn.connect' : 'vpn.disconnect');
   action.classList.toggle('btn-primary', kind === 'connect');
   action.classList.toggle('is-busy', state.vpnBusy);
   action.setAttribute('aria-busy', String(state.vpnBusy));

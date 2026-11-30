@@ -151,11 +151,35 @@ function passwordManager() {
     true,
   );
 
+  // ----------------------------------------------------------- 2-Faktor-Code eintragen
+
+  // Felder, die ausdrücklich einen Einmal-Code erwarten (autocomplete="one-time-code" oder ein eindeutiger Name).
+  function codeField() {
+    return [...document.querySelectorAll('input')].find((el) => {
+      if (!visible(el) || el.value || el.dataset.cubiqCode) return false;
+      const type = (el.getAttribute('type') || 'text').toLowerCase();
+      if (!['text', 'tel', 'number', ''].includes(type)) return false;
+      if ((el.autocomplete || '').includes('one-time-code')) return true;
+      return /(^|[^a-z])(otp|totp|2fa|mfa|two.?factor|verification.?code|auth.?code|security.?code)([^a-z]|$)/i.test(`${el.name} ${el.id}`);
+    });
+  }
+
+  async function tryCode() {
+    const field = codeField();
+    if (!field) return;
+    field.dataset.cubiqCode = '1';
+    const value = await ipcRenderer.invoke('pw:totp').catch(() => '');
+    if (value && !field.value) setValue(field, value);
+  }
+
   // Formulare erscheinen oft erst nachträglich – eine Weile mitbeobachten.
   let timer = null;
   const schedule = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => tryFill().catch(() => {}), 250);
+    timer = setTimeout(() => {
+      tryFill().catch(() => {});
+      tryCode().catch(() => {});
+    }, 250);
   };
   const start = () => {
     schedule();

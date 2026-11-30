@@ -122,7 +122,7 @@ enthalten – sonst lehnt der Browser das Add-on als ungültig ab.
 }
 ```
 
-- `permissions`: nur das, was das Add-on wirklich braucht. Der Admin-Bereich zeigt die Berechtigungen und unter
+- `permissions`: nur das, was das Add-on wirklich braucht. Die Add-on-Seite zeigt die Berechtigungen und unter
   „Zugriff auf Seiten“ die Adressen aus `matches` und `host_permissions` an.
 - `matches`: auf welchen Seiten das Inhaltsskript läuft. Je enger, desto besser – `"https://beispiel.de/*"` statt
   aller Seiten, wenn das reicht.
@@ -211,55 +211,63 @@ einer offenen Seite geschehen soll. Inhaltsskripte, Popup und Optionsseite errei
 `chrome.runtime.sendMessage`. Es hat kein Fenster und kein Dokument und kann jederzeit beendet und neu gestartet
 werden – dauerhaft Wichtiges gehört deshalb in `chrome.storage.local`, nicht in Variablen.
 
-## Installieren
+## Hochladen, Prüfung und Freigabe
 
-Installieren kann nur der **Admin**.
+Jeder kann ein Add-on hochladen. Aktiv wird es erst, wenn es geprüft und freigegeben wurde.
 
-1. Menü → **Admin-Bereich** öffnen (`cubiq://admin`) und mit dem Admin-Passwort entsperren. Beim allerersten Öffnen
-   legst du das Passwort fest (mindestens 8 Zeichen).
-2. Zum Abschnitt **Add-ons** gehen.
-3. **„Aus Ordner installieren“** wählen und den Ordner des Add-ons angeben (den Ordner, in dem `manifest.json` liegt)
-   – oder **„Aus Datei installieren“** und eine `.zip`-, `.crx`- oder `.xpi`-Datei auswählen.
-4. Das Add-on erscheint in der Liste „Installierte Add-ons“ und ist sofort eingeschaltet.
+1. Menü → **Add-ons** öffnen (`cubiq://addons`).
+2. **„Ordner auswählen“** wählen und den Ordner des Add-ons angeben (den Ordner, in dem `manifest.json` liegt) – oder
+   **„Datei auswählen“** und eine `.zip`-, `.crx`- oder `.xpi`-Datei angeben.
+3. Der Browser prüft das Add-on sofort automatisch und zeigt das Ergebnis unter **„In Prüfung“** an.
+4. Nach der Freigabe erscheint das Add-on unter **„Deine Add-ons“** und ist eingeschaltet.
 5. **Seiten, die schon offen waren, einmal neu laden** – Inhaltsskripte kommen erst beim nächsten Laden in die Seite.
 
-Zum Ausprobieren des Beispiels: „Aus Ordner installieren“ → `addons/beispiel-lesehilfe`, dann eine beliebige Webseite
-öffnen und `Alt+L` drücken.
+Was die automatische Prüfung ansieht:
+
+- ob `manifest.json` gültig ist und wie groß das Add-on ist (höchstens 5000 Dateien und 100 MB),
+- welche Berechtigungen es verlangt und ob es auf allen Webseiten mitlesen darf,
+- Hinweise auf nachgeladenen Programmcode aus dem Internet, auf `eval` und auf verschleierten Code,
+- ob es auf Passwortfelder zugreift und welche fremden Adressen im Code vorkommen.
+
+Das Ergebnis ist ein Urteil – „Unauffällig“, „Bitte ansehen“ oder „Riskant“ – mit der Liste der Funde. Add-ons, die
+Berechtigungen verlangen, die über den Browser hinausreichen (`nativeMessaging`, `debugger`), werden gar nicht erst
+angenommen. Die automatische Prüfung ist eine Hilfe, kein Beweis: Sie erkennt Auffälligkeiten, aber nicht jede
+Absicht.
 
 Gut zu wissen:
 
-- Der Browser **kopiert** das Add-on beim Installieren in seinen eigenen Datenordner. Der ursprüngliche Ordner oder
-  die Datei wird danach nicht mehr gebraucht.
+- Der Browser **kopiert** das Add-on beim Hochladen in seinen eigenen Datenordner. Der ursprüngliche Ordner oder die
+  Datei wird danach nicht mehr gebraucht.
 - Aus einem Ordner werden `.git`, `node_modules` und Verknüpfungen (Symlinks) nicht mitkopiert.
 - Für eine `.zip`-Datei: `manifest.json` muss ganz oben im Archiv liegen – oder in genau einem Unterordner.
-- Grenzen: höchstens 5000 Dateien und 100 MB je Add-on.
+- Es können höchstens 20 Add-ons gleichzeitig auf die Prüfung warten. Ein hochgeladenes Add-on lässt sich über
+  **„Zurückziehen“** wieder entfernen, solange es noch nicht freigegeben ist.
 
-## Benutzen, ein- und ausschalten, entfernen
+## Benutzen, ein- und ausschalten
 
 - **Benutzen:** Sobald mindestens ein Add-on eingeschaltet ist, erscheint neben der Adressleiste das Puzzle-Symbol.
-  Ein Klick auf den Namen eines Add-ons öffnet sein Popup, das Zahnrad daneben seine Optionsseite. Beides geht ohne
-  Admin-Passwort. Im Admin-Bereich gibt es dafür die Knöpfe „Öffnen“ und „Optionen“.
-- **Ein- und ausschalten:** im Admin-Bereich mit dem Schalter am Add-on. Ein ausgeschaltetes Add-on wird nicht
-  geladen, bleibt aber installiert. Eingeschaltete Add-ons lädt der Browser bei jedem Start.
-- **Entfernen:** im Admin-Bereich über „Entfernen“. Die Kopie im Datenordner des Browsers wird gelöscht.
+  Ein Klick auf den Namen eines Add-ons öffnet sein Popup, das Zahnrad daneben seine Optionsseite.
+- **Ein- und ausschalten:** auf der Add-on-Seite mit dem Schalter am Add-on. Ein ausgeschaltetes Add-on wird nicht
+  geladen, bleibt aber vorhanden. Eingeschaltete Add-ons lädt der Browser bei jedem Start.
 
 Nach dem Ein- oder Ausschalten gilt wieder: offene Seiten neu laden.
 
 ## Ein Add-on ändern
 
-Weil der Browser mit einer Kopie arbeitet, wirken Änderungen an deinem Ordner nicht von selbst. Für eine neue Version:
-
-1. Im Admin-Bereich das alte Add-on **entfernen**.
-2. Den geänderten Ordner (oder die neue Datei) **neu installieren**.
-3. Offene Seiten neu laden.
-
-Dabei gehen die gespeicherten Einstellungen des Add-ons (`chrome.storage.local`) in der Regel verloren, weil das
-Add-on als neues Add-on gilt.
+Weil der Browser mit einer Kopie arbeitet, wirken Änderungen an deinem Ordner nicht von selbst. Eine neue Version
+lädst du neu hoch; sie durchläuft wieder Prüfung und Freigabe. Die gespeicherten Einstellungen des Add-ons
+(`chrome.storage.local`) gehen dabei in der Regel verloren, weil es als neues Add-on gilt.
 
 Wer viel ausprobiert, entwickelt bequemer in Chrome oder Chromium (dort unter `chrome://extensions` den
-Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen) und installiert das fertige Add-on dann im
-Cubiq Browser. Das Beispiel läuft dort unverändert. Prüfe danach im Cubiq Browser nach, ob alles geht – nicht jede
+Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen) und lädt das fertige Add-on dann im Cubiq
+Browser hoch. Das Beispiel läuft dort unverändert. Prüfe danach im Cubiq Browser nach, ob alles geht – nicht jede
 Schnittstelle aus Chrome ist vorhanden.
+
+## Für Betreiber
+
+Freigeben, ablehnen und entfernen geschieht im Admin-Bereich des Browsers (`cubiq://admin` → Add-ons). Im Browser
+selbst führt nichts dorthin – die Adresse muss man kennen und das Admin-Passwort haben. Dort lassen sich Add-ons auch
+direkt installieren; sie werden ebenfalls automatisch geprüft und sind sofort freigegeben.
 
 ## Fehlersuche
 
@@ -268,7 +276,7 @@ Schnittstelle aus Chrome ist vorhanden.
 hat keinen `name` oder eine andere `manifest_version` als 2 oder 3. Bei Archiven kann auch die Größe das Problem sein.
 
 **Das Add-on ist installiert, zeigt aber „Fehler“.**
-Der Browser konnte es nicht laden. Der Grund steht im Admin-Bereich direkt beim Add-on.
+Der Browser konnte es nicht laden. Der Grund steht auf der Add-on-Seite direkt beim Add-on.
 
 **Auf der Seite passiert nichts.**
 
@@ -304,10 +312,10 @@ beheben.
   Passwörter. Ein Add-on mit Zugriff auf alle Webseiten sieht alles, was du im Browser tust.
 - **Installiere nur, was du kennst** und dessen Quelle du vertraust. Es gibt keinen Store, also hat auch niemand das
   Add-on vorher geprüft. Im Zweifel: in den Ordner sehen – ein Add-on besteht aus lesbaren Textdateien.
-- **Nur der Admin kann Add-ons installieren, ein- und ausschalten und entfernen.** Ein installiertes Add-on gilt aber
-  für alle, die den Browser mit diesem Benutzerkonto benutzen. Der Admin-Schutz gilt innerhalb des Browsers; wer die
-  Dateien im Datenordner des Browsers von Hand ändern kann, kommt daran vorbei.
-- **Berechtigungen ansehen:** Der Admin-Bereich zeigt zu jedem Add-on die Berechtigungen und den Zugriff auf Seiten.
+- **Aktiv wird ein Add-on erst nach Prüfung und Freigabe.** Ein freigegebenes Add-on gilt für alle, die den Browser
+  mit diesem Benutzerkonto benutzen. Der Schutz gilt innerhalb des Browsers: Wer die Dateien im Datenordner von Hand
+  ändert, kommt daran vorbei.
+- **Berechtigungen ansehen:** Die Add-on-Seite zeigt zu jedem Add-on die Berechtigungen und den Zugriff auf Seiten.
   Verlangt ein kleines Werkzeug Zugriff auf alle Webseiten, ohne dass klar ist wozu, ist Vorsicht angebracht.
 - **Keine automatische Aktualisierung** heißt auch: Fehler in einem Add-on werden nicht von selbst behoben. Wer ein
   fremdes Add-on einsetzt, muss neue Versionen selbst einspielen.

@@ -1,7 +1,7 @@
 {
   "name": "cubiq-browser",
   "productName": "Cubiq Browser",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cubiq Browser – einfach, schnell, privat. Mit Tracker-Schutz und eingebautem Cubiq VPN.",
   "author": {
     "name": "PwiePixel",
@@ -19,6 +19,7 @@
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "ws": "8.18.3"
   },
   "devDependencies": {

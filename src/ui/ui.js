@@ -22,6 +22,9 @@ const state = {
   typed: '',
 };
 
+// Im privaten Fenster ist das Logo lila.
+const LOGO = state.isPrivate ? '../pages/res/logo-64-private.png' : '../pages/res/logo-64.png';
+
 let lang = 'de';
 const t = (key, vars) => CubiqI18n.t(lang, key, vars);
 
@@ -438,7 +441,7 @@ function renderMenu() {
   const mod = state.platform === 'darwin' ? '⌘' : 'Strg+';
   const item = (action, ic, label, kbd = '') => `<button class="menu-item" data-action="${action}">${icon(ic)}<span>${esc(label)}</span>${kbd ? `<kbd>${kbd}</kbd>` : ''}</button>`;
   el.innerHTML = `
-    <div class="panel-head"><img src="../pages/res/logo-64.png" alt=""><div><strong>Cubiq Browser</strong><small>${esc(t('ui.tagline'))}</small></div></div>
+    <div class="panel-head"><img src="${LOGO}" alt=""><div><strong>Cubiq Browser</strong><small>${esc(t('ui.tagline'))}</small></div></div>
     ${item('new-tab', 'plus', t('tab.new'), `${mod}T`)}
     ${item('new-window', 'window', t('menu.newWindow'), `${mod}N`)}
     ${item('new-private', 'mask', t('menu.newPrivate'), `${mod}⇧N`)}
@@ -447,6 +450,8 @@ function renderMenu() {
     ${item('downloads', 'download', t('page.downloads'), `${mod}J`)}
     ${item('bookmarks', 'bookmark', t('page.bookmarks'), `${mod}⇧O`)}
     ${item('passwords', 'key', t('page.passwords'))}
+    ${item('totp', 'shieldCheck', t('totp.add'))}
+    ${item('addons', 'puzzle', t('page.addons'))}
     <div class="menu-sep"></div>
     <div class="menu-row"><span>${esc(t('menu.zoom'))}</span>
       <button class="btn-icon" data-action="zoom-out">${icon('minus', 'icon-sm')}</button>
@@ -461,7 +466,6 @@ function renderMenu() {
     ${item('devtools', 'code', t('menu.devtools'), 'F12')}
     <div class="menu-sep"></div>
     ${item('settings', 'settings', t('page.settings'), `${mod},`)}
-    ${item('admin', 'admin', t('page.admin'))}
     ${item('quit', 'exit', t('menu.quit'))}
   `;
   placeUnder(el, $('#menu-button'));
@@ -478,7 +482,8 @@ $('#panel-menu').addEventListener('click', (e) => {
     case 'new-tab': cubiq.send('tab:new'); break;
     case 'new-window': cubiq.send('window:new', false); break;
     case 'new-private': cubiq.send('window:new', true); break;
-    case 'history': case 'downloads': case 'bookmarks': case 'settings': case 'passwords': case 'admin': cubiq.send('nav:internal', a); break;
+    case 'history': case 'downloads': case 'bookmarks': case 'settings': case 'passwords': case 'addons': cubiq.send('nav:internal', a); break;
+    case 'totp': scanTotp(); break;
     case 'zoom-in': cubiq.send('zoom', 'in'); break;
     case 'zoom-out': cubiq.send('zoom', 'out'); break;
     case 'fullscreen': cubiq.send('window:control', 'fullscreen'); break;
@@ -578,7 +583,7 @@ function renderVpn() {
   el.innerHTML = `
     <div class="vpn-hero ${connected ? 'connected' : ''}">
       <div class="vpn-top">
-        <img src="../pages/res/logo-64.png" alt="" width="34" height="34">
+        <img src="${LOGO}" alt="" width="34" height="34">
         <div><strong>Cubiq VPN</strong><span class="badge ${connected ? 'badge-live' : busy ? 'badge-caution' : 'badge-plain'}">${esc(vpnStateLabel(enabled ? v : { state: 'off' }))}</span></div>
         <button class="vpn-power ${connected ? 'on' : busy ? 'busy' : ''}" id="vpn-power" ${servers.length ? '' : 'disabled'} title="${esc(enabled ? t('vpn.disconnect') : t('vpn.connect'))}">${icon('power')}</button>
       </div>
@@ -597,7 +602,7 @@ function renderVpn() {
     <div class="vpn-ip" id="vpn-ip">${esc(t('vpn.killSwitch'))}</div>
     <div class="vpn-actions">
       <button class="btn btn-sm" id="vpn-check">${icon('eye', 'icon-sm')}<span>${esc(t('vpn.checkIp'))}</span></button>
-      <button class="btn btn-sm" id="vpn-manage">${icon('settings', 'icon-sm')}<span>${esc(servers.length ? t('vpn.manage') : t('vpn.addServer'))}</span></button>
+      <button class="btn btn-sm" id="vpn-manage">${icon('settings', 'icon-sm')}<span>${esc(t('vpn.manage'))}</span></button>
     </div>
   `;
   placeUnder(el, $('#vpn-button'));
@@ -616,9 +621,7 @@ $('#panel-vpn').addEventListener('click', async (e) => {
   }
   if (e.target.closest('#vpn-manage')) {
     closePanel();
-    // Ohne Server führt der Knopf zum Admin-Bereich (dort werden Server eingetragen), sonst zu den Einstellungen.
-    if ((state.settings.vpnServers || []).length) cubiq.send('nav:internal', 'settings', 'vpn');
-    else cubiq.send('nav:internal', 'admin', 'vpn');
+    cubiq.send('nav:internal', 'settings', 'vpn');
     return;
   }
   if (e.target.closest('#vpn-check')) {
@@ -746,7 +749,7 @@ function renderAddons() {
         ${a.hasOptions ? `<button class="btn-icon" data-addon="${esc(a.id)}" data-kind="options" title="${esc(t('addons.options'))}">${icon('settings', 'icon-sm')}</button>` : ''}
       </div>`).join('') : `<div class="panel-empty">${esc(t('addons.none'))}</div>`}
     <div class="menu-sep"></div>
-    <button class="menu-item" data-action="manage">${icon('admin')}<span>${esc(t('addons.manage'))}</span></button>
+    <button class="menu-item" data-action="manage">${icon('puzzle')}<span>${esc(t('addons.manage'))}</span></button>
   `;
   placeUnder(el, $('#addons-button'));
 }
@@ -755,7 +758,7 @@ $('#addons-button').addEventListener('click', () => togglePanel('addons', render
 $('#panel-addons').addEventListener('click', (e) => {
   if (e.target.closest('[data-action="manage"]')) {
     closePanel();
-    cubiq.send('nav:internal', 'admin', 'addons');
+    cubiq.send('nav:internal', 'addons');
     return;
   }
   const btn = e.target.closest('[data-addon]');
@@ -801,6 +804,42 @@ cubiq.on('pw-prompt', (prompt) => {
   pwQueue.push(prompt);
   showPw();
 });
+
+// ---------------------------------------------------------------- 2-Faktor hinzufügen (QR-Code auf der Seite)
+
+let infoAction = null;
+
+function showInfo(text, { code = '', error = false, actionLabel = '', action = null } = {}) {
+  $('#info-text').textContent = text;
+  $('#info-code').textContent = code ? ` ${code.replace(/(\d{3})(?=\d)/g, '$1 ')}` : '';
+  $('#infobar').classList.toggle('is-error', error);
+  const btn = $('#info-action');
+  btn.hidden = !actionLabel;
+  btn.textContent = actionLabel;
+  infoAction = action;
+  $('#info-close').title = t('ui.close');
+  $('#infobar').hidden = false;
+}
+
+$('#info-action').addEventListener('click', () => infoAction && infoAction());
+$('#info-close').addEventListener('click', () => ($('#infobar').hidden = true));
+
+async function scanTotp() {
+  // Erst das Menü schließen – gescannt wird, was auf der Seite wirklich zu sehen ist.
+  await closePanel();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const res = await cubiq.invoke('totp:scan').catch(() => ({ ok: false, error: 'failed' }));
+  if (!res.ok) {
+    const key = { 'no-qr': 'totp.noQr', 'bad-page': 'totp.badPage', 'not-totp': 'totp.notTotp' }[res.error] || 'totp.failed';
+    showInfo(t(key), { error: true });
+    return;
+  }
+  showInfo(t('totp.saved', { host: res.host, account: res.account || res.issuer || '' }).replace(/\s+\(\)/, ''), {
+    code: res.code,
+    actionLabel: t('totp.copy'),
+    action: () => cubiq.send('totp:copy', res.id),
+  });
+}
 
 // ---------------------------------------------------------------- Lesezeichenleiste
 
