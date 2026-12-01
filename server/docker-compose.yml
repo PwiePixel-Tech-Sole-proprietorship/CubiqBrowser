@@ -10,6 +10,8 @@ services:
       VPN_LOCATION: "Deutschland"
       # BLOCKED_PORTS: "25,465,587,2525"   # Mail-Ports gegen Spam gesperrt
       # MAX_CLIENTS_PER_TOKEN: "8"
+      # PUBLIC_ACCESS: "1"                         # für alle Cubiq Browser öffnen (Selbstanmeldung)
+      # PUBLIC_URL: "wss://vpn.example.com/tunnel" # eigene Adresse fürs Server-Verzeichnis
     volumes:
       - cubiq-vpn-data:/data
     # Ohne Cloudflare-Tunnel: Port nur lokal freigeben und einen Reverse-Proxy mit TLS davorsetzen (siehe README).

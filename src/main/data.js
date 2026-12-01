@@ -30,7 +30,8 @@ const DEFAULT_SETTINGS = {
   vpnEnabled: false,
   vpnAutoConnect: false,
   vpnServer: null,
-  vpnServers: [], // { id, name, url, token (verschlüsselt, base64), location }
+  vpnServers: [], // { id, name, url, token (verschlüsselt, base64), location, shared (aus dem Verzeichnis für alle) }
+  vpnDirectoryKey: '', // Verwaltungsschlüssel fürs Server-Verzeichnis (verschlüsselt) – nur im Admin-Bereich benutzt
   passwordSave: true, // Speichern von Passwörtern anbieten
   passwordAutofill: true, // Anmeldedaten automatisch ausfüllen
   translateTo: '', // zuletzt gewählte Zielsprache beim Übersetzen (leer = Sprache des Browsers)
@@ -112,9 +113,10 @@ function setSetting(key, value) {
 
 function publicSettings() {
   // Ohne die verschlüsselten Zugangsschlüssel – die bleiben im Hauptprozess.
+  const { vpnDirectoryKey, ...rest } = settings;
   return {
-    ...settings,
-    vpnServers: settings.vpnServers.map(({ token, ...rest }) => ({ ...rest, hasToken: Boolean(token) })),
+    ...rest,
+    vpnServers: settings.vpnServers.map(({ token, ...server }) => ({ ...server, hasToken: Boolean(token) })),
   };
 }
 

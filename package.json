@@ -1,7 +1,7 @@
 {
   "name": "cubiq-browser",
   "productName": "Cubiq Browser",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Cubiq Browser – einfach, schnell, privat. Mit Tracker-Schutz und eingebautem Cubiq VPN.",
   "author": {
     "name": "PwiePixel",
@@ -10,6 +10,9 @@
   "homepage": "https://cubiq.studio",
   "private": true,
   "main": "src/main/main.js",
+  "cubiq": {
+    "vpnDirectory": "https://vpn.cubiq.studio"
+  },
   "scripts": {
     "start": "electron .",
     "check": "node scripts/check.js",

@@ -6,6 +6,8 @@
 #   sudo cubiq-vpn status                Zustand anzeigen
 #   sudo cubiq-vpn update | restart | logs [cubiq-vpn|caddy]
 #   sudo cubiq-vpn token add <Name> | token list | token remove <Name>
+#   sudo cubiq-vpn public on | off | status   Server für alle Cubiq Browser öffnen bzw. schließen
+#   sudo cubiq-vpn admin-key                  Verwaltungsschlüssel fürs Server-Verzeichnis neu anlegen
 #   sudo cubiq-vpn reconfigure           Adresse/Domain neu festlegen
 #   sudo cubiq-vpn uninstall             entfernen (fragt nach; Daten nur auf zweite Rückfrage)
 #
@@ -577,6 +579,11 @@ services:
       BLOCKED_PORTS: "${BLOCKED_PORTS:-25,465,587,2525}"
       MAX_CLIENTS_PER_TOKEN: "${MAX_CLIENTS_PER_TOKEN:-8}"
       MAX_STREAMS: "${MAX_STREAMS:-512}"
+      PUBLIC_ACCESS: "${PUBLIC_ACCESS:-0}"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+      MAX_DEVICES: "${MAX_DEVICES:-5000}"
+      ENROLL_PER_IP: "${ENROLL_PER_IP:-5}"
+      MAX_TUNNELS: "${MAX_TUNNELS:-1000}"
     cap_drop:
       - ALL
     mem_limit: "${VPN_MEMORY:-512m}"
@@ -653,7 +660,8 @@ choose_mode() {
   fi
   warn "Belegt: Port $busy. Dort kann Caddy kein Zertifikat holen."
   note "Entweder den anderen Webserver stoppen und neu starten – oder ihn selbst als TLS-Proxy benutzen:"
-  note "er reicht dann /tunnel (WebSocket) und /health an http://127.0.0.1:$LOCAL_PORT weiter und setzt X-Real-IP."
+  note "er reicht dann /tunnel (WebSocket), /health, /servers, /enroll und /admin an http://127.0.0.1:$LOCAL_PORT"
+  note "weiter und setzt X-Real-IP."
   if [ "$INTERACTIVE" = 1 ] &&
     confirm "Ohne eigenes TLS einrichten (nur 127.0.0.1:$LOCAL_PORT, dein Webserver davor)?" n; then
     MODE=proxy
@@ -824,6 +832,12 @@ configure() {
   env_set "$ENV_FILE" ACME_EMAIL "$EMAIL"
   env_set "$ENV_FILE" VPN_NAME "${name:-Cubiq VPN}"
   env_set "$ENV_FILE" VPN_LOCATION "$location"
+  # Eigene Adresse fürs Server-Verzeichnis. Wirkt nur, wenn der Server für alle geöffnet ist (cubiq-vpn public on).
+  env_set "$ENV_FILE" PUBLIC_URL "wss://$VHOST/tunnel"
+  case "${CUBIQ_VPN_PUBLIC:-}" in
+    1 | on | yes | ja) env_set "$ENV_FILE" PUBLIC_ACCESS 1 ;;
+    0 | off | no | nein) env_set "$ENV_FILE" PUBLIC_ACCESS 0 ;;
+  esac
   env_set "$ENV_FILE" TUNNEL_NETWORK "$TUNNEL_NETWORK"
   env_set "$ENV_FILE" CUBIQ_BRANCH "$BRANCH"
   chmod 600 "$ENV_FILE"
@@ -1235,13 +1249,19 @@ summary() {
   fi
   printf '\n  Im Cubiq Browser eintragen: Menü → Admin-Bereich → VPN-Server → Server hinzufügen\n'
   if [ "$MODE" = proxy ]; then
-    printf '\n  Noch zu tun: Dein Webserver muss https://%s/tunnel (WebSocket) und /health an\n' "$VHOST"
-    printf '  http://127.0.0.1:%s weiterreichen und die Adresse des Browsers als X-Real-IP mitgeben.\n' "$LOCAL_PORT"
+    printf '\n  Noch zu tun: Dein Webserver muss https://%s/tunnel (WebSocket), /health, /servers,\n' "$VHOST"
+    printf '  /enroll und /admin an http://127.0.0.1:%s weiterreichen und die Adresse des Browsers\n' "$LOCAL_PORT"
+    printf '  als X-Real-IP mitgeben.\n'
   fi
   printf '\n  Der VPN-Server protokolliert keine Ziele (besuchte Seiten). Festgehalten werden nur Anmeldungen\n'
   printf '  (Name des Schlüssels, IP-Adresse des Browsers) und Fehler.\n'
   printf '\n  Befehle:  sudo cubiq-vpn status | update | restart | logs | uninstall\n'
   printf '            sudo cubiq-vpn token add <Name> | token list | token remove <Name>\n'
+  printf '            sudo cubiq-vpn public on | off | status   (Server für alle Cubiq Browser öffnen)\n'
+  if [ "$(env_get "$ENV_FILE" PUBLIC_ACCESS)" = 1 ]; then
+    printf '\n  Für alle geöffnet: Jeder Cubiq Browser darf sich selbst anmelden. Verwaltungsschlüssel fürs\n'
+    printf '  Server-Verzeichnis: sudo cubiq-vpn admin-key\n'
+  fi
   if [ -f "$UNIT_DIR/$TIMER.timer" ]; then
     printf '  Updates:  täglich von selbst (%s.timer), Protokoll: %s\n' "$TIMER" "$UPDATE_LOG"
   fi
@@ -1336,6 +1356,54 @@ cmd_token() {
   if [ "$1" = add ]; then printf 'Adresse des Servers: wss://%s/tunnel\n' "$(env_get "$ENV_FILE" VPN_HOST)"; fi
 }
 
+# Server für alle Cubiq Browser öffnen oder schließen. Geöffnet darf sich jeder Browser selbst anmelden (eigener
+# Geräteschlüssel), und der Server nennt sich im Verzeichnis (https://<Adresse>/servers).
+cmd_public() {
+  require_installed
+  local host state
+  host=$(env_get "$ENV_FILE" VPN_HOST)
+  state=$(env_get "$ENV_FILE" PUBLIC_ACCESS)
+  case "${1:-status}" in
+    on)
+      take_lock
+      env_set "$ENV_FILE" PUBLIC_ACCESS 1
+      env_set "$ENV_FILE" PUBLIC_URL "wss://$host/tunnel"
+      write_override
+      compose up -d </dev/null
+      say "Der Server ist jetzt für alle Cubiq Browser geöffnet (wss://$host/tunnel)."
+      note "Jeder Browser meldet sich selbst an. Fremde surfen dann mit der IP-Adresse dieses Servers –"
+      note "für das, was darüber läuft, kann dich dein Anbieter ansprechen. Schließen: cubiq-vpn public off"
+      note "Verwaltungsschlüssel fürs Server-Verzeichnis (für den Admin-Bereich des Browsers): cubiq-vpn admin-key"
+      ;;
+    off)
+      take_lock
+      env_set "$ENV_FILE" PUBLIC_ACCESS 0
+      write_override
+      compose up -d </dev/null
+      say "Der Server ist wieder geschlossen: Nur Browser mit einem Zugangsschlüssel (cubiq-vpn token …) kommen hinein."
+      ;;
+    status)
+      if [ "$state" = 1 ]; then
+        printf 'Für alle geöffnet: ja (wss://%s/tunnel)\n' "$host"
+        if container_running "$VPN_CONTAINER"; then
+          printf 'Server-Verzeichnis:\n'
+          compose exec -T "$SERVICE" node server.mjs servers </dev/null || true
+        fi
+      else
+        printf 'Für alle geöffnet: nein (öffnen: cubiq-vpn public on)\n'
+      fi
+      ;;
+    *) die "Verwendung: cubiq-vpn public on | off | status" ;;
+  esac
+}
+
+cmd_admin_key() {
+  require_installed
+  container_running "$VPN_CONTAINER" || die "Der VPN-Server läuft nicht (cubiq-vpn status, cubiq-vpn restart)."
+  compose exec -T "$SERVICE" node server.mjs admin-key </dev/null
+  printf 'Adresse des Verzeichnisses: https://%s\n' "$(env_get "$ENV_FILE" VPN_HOST)"
+}
+
 cmd_uninstall() {
   local mode host volumes volume
   if [ "$INTERACTIVE" != 1 ]; then die "„uninstall“ fragt nach – bitte in einem Terminal ausführen."; fi
@@ -1389,11 +1457,13 @@ Cubiq VPN – Server einrichten und betreiben (als root)
   sudo cubiq-vpn restart               Container neu starten
   sudo cubiq-vpn logs [cubiq-vpn|caddy]
   sudo cubiq-vpn token add <Name> | token list | token remove <Name>
+  sudo cubiq-vpn public on | off | status   für alle Cubiq Browser öffnen bzw. schließen
+  sudo cubiq-vpn admin-key             Verwaltungsschlüssel fürs Server-Verzeichnis neu anlegen
   sudo cubiq-vpn reconfigure           Adresse/Domain neu festlegen
   sudo cubiq-vpn uninstall             entfernen (fragt nach)
 
 Ohne Terminal gelten CUBIQ_VPN_DOMAIN, CUBIQ_VPN_EMAIL, CUBIQ_VPN_LOCATION, CUBIQ_VPN_NAME,
-CUBIQ_VPN_TOKEN_NAME (weitere in server/.env.example) bzw. die Vorgaben.
+CUBIQ_VPN_TOKEN_NAME, CUBIQ_VPN_PUBLIC (weitere in server/.env.example) bzw. die Vorgaben.
 TEXT
 }
 
@@ -1439,8 +1509,13 @@ main() {
       shift
       cmd_token "$@"
       ;;
+    public)
+      shift
+      cmd_public "$@"
+      ;;
+    admin-key) cmd_admin_key ;;
     uninstall) cmd_uninstall ;;
-    *) die "Unbekannter Befehl: $cmd (status | update | restart | logs | token … | reconfigure | uninstall | help)" ;;
+    *) die "Unbekannter Befehl: $cmd (status | update | restart | logs | token … | public … | admin-key | reconfigure | uninstall | help)" ;;
   esac
 }
 

@@ -17,6 +17,11 @@ let allowSet = new Set();
 const blockedPerTab = new Map(); // webContentsId -> Anzahl
 const methodPerTab = new Map(); // webContentsId -> Methode der zuletzt geladenen Hauptseite (GET/POST)
 const upgradedPerTab = new Map(); // webContentsId -> Host, der auf HTTPS umgestellt wurde
+const mainUrlPerTab = new Map(); // webContentsId -> Adresse der Hauptseite, die der Tab zuletzt angefordert hat
+// webContentsId -> { url, time }: Hauptseite, deren Antwort gerade eintrifft. In den ersten Augenblicken einer neuen
+// Seite nennt Chromium für ihre Anfragen noch die alte Seite als Herkunft – in diesem Zeitfenster gilt die neue.
+const arrivingPerTab = new Map();
+const ARRIVING_MS = 4000;
 
 // Wird von tabs.js gesetzt: liefert die Adresse der Hauptseite eines Tabs.
 let topUrlOf = () => null;
@@ -123,13 +128,28 @@ function httpAllowed(host) {
 // Adresse der Hauptseite, zu der eine Anfrage gehört: zuerst der anfragende Rahmen selbst (stimmt auch mitten in
 // einem Seitenwechsel), sonst die Adresse des Tabs.
 function topUrlFor(details) {
+  if (details.webContentsId != null) {
+    const arriving = arrivingPerTab.get(details.webContentsId);
+    if (arriving && Date.now() - arriving.time < ARRIVING_MS) return arriving.url;
+  }
+  let framed = null;
   try {
     const top = details.frame && details.frame.top;
-    if (top && top.url && top.url !== 'about:blank') return top.url;
+    if (top && top.url && top.url !== 'about:blank') framed = top.url;
   } catch {
     /* Rahmen ist schon weg */
   }
-  return details.webContentsId != null ? topUrlOf(details.webContentsId) : null;
+  if (framed && /^https?:/i.test(framed)) return framed;
+  if (details.webContentsId == null) return framed;
+  const shown = framed || topUrlOf(details.webContentsId);
+  // Ganz am Anfang eines Seitenaufrufs zeigt der Tab noch die alte Adresse (z. B. „Neuer Tab“), die ersten Anfragen
+  // der neuen Seite sind aber schon unterwegs. Dann zählt die Seite, die gerade geladen wird – sonst rutschten genau
+  // diese frühen Anfragen (oft Werbung) am Blocker vorbei.
+  if (!shown || !/^https?:/i.test(shown)) {
+    const pending = mainUrlPerTab.get(details.webContentsId) || pendingUrlOf(details.webContentsId);
+    if (pending && /^https?:/i.test(pending)) return pending;
+  }
+  return shown;
 }
 
 function context(details) {
@@ -180,7 +200,10 @@ function attach(session) {
       if (!seen.length || !seen.every((u) => u.startsWith('cubiq:'))) return callback({ cancel: true });
     }
 
-    if (details.resourceType === 'mainFrame' && details.webContentsId != null) methodPerTab.set(details.webContentsId, details.method);
+    if (details.resourceType === 'mainFrame' && details.webContentsId != null) {
+      methodPerTab.set(details.webContentsId, details.method);
+      mainUrlPerTab.set(details.webContentsId, url); // die Seite, die dieser Tab gerade lädt (auch nach Weiterleitungen)
+    }
 
     // HTTPS-Only: Hauptseiten über http:// werden auf https:// umgestellt.
     if (details.resourceType === 'mainFrame' && url.startsWith('http://') && s.httpsOnly) {
@@ -232,6 +255,10 @@ function attach(session) {
 
   session.webRequest.onHeadersReceived((details, callback) => {
     const s = data.getSettings();
+    // Die Antwort einer neuen Hauptseite trifft ein (keine Weiterleitung): Ab jetzt gehören Anfragen dieses Tabs zu ihr.
+    if (details.resourceType === 'mainFrame' && details.webContentsId != null && !(details.statusCode >= 300 && details.statusCode < 400)) {
+      arrivingPerTab.set(details.webContentsId, { url: details.url, time: Date.now() });
+    }
     if (s.blockThirdPartyCookies && details.resourceType !== 'mainFrame' && details.responseHeaders) {
       const { topHost, thirdParty } = context(details);
       if (thirdParty && shieldActiveFor(topHost)) {
@@ -405,6 +432,8 @@ function blockedIn(wcId) {
 
 function forgetTab(wcId) {
   methodPerTab.delete(wcId);
+  mainUrlPerTab.delete(wcId);
+  arrivingPerTab.delete(wcId);
   blockedPerTab.delete(wcId);
   upgradedPerTab.delete(wcId);
 }

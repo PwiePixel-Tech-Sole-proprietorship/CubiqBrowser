@@ -486,3 +486,22 @@
   background: var(--color-danger-900);
   color: var(--color-danger-300);
 }
+
+/* Erläuterung unter einer Zwischenüberschrift (schmaler als der Einleitungstext eines Abschnitts) */
+.adm-lead-small {
+  margin: -4px 0 12px;
+  font-size: 13px;
+}
+
+#share-status {
+  margin: 0;
+  padding: 14px 18px;
+}
+
+#share-status:empty {
+  display: none;
+}
+
+#share-servers {
+  margin-top: 8px;
+}

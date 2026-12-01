@@ -186,6 +186,8 @@ sudo cubiq-vpn update        # neuen Stand holen, bei Änderungen neu bauen
 sudo cubiq-vpn restart       # Container neu starten
 sudo cubiq-vpn logs          # Meldungen ansehen (auch: logs caddy)
 sudo cubiq-vpn reconfigure   # Adresse/Domain neu festlegen
+sudo cubiq-vpn public on     # für alle Cubiq Browser öffnen (off = schließen, status = anzeigen)
+sudo cubiq-vpn admin-key     # Verwaltungsschlüssel fürs Server-Verzeichnis neu anlegen
 sudo cubiq-vpn uninstall     # entfernen (fragt nach; Daten nur auf zweite Rückfrage)
 ```
 
@@ -211,6 +213,35 @@ VPN-Server trägt nur der **Admin** ein: Admin-Bereich (`cubiq://admin`) → **V
 erst, wenn die Verbindung klappt. Alle anderen wählen unter Einstellungen → **Cubiq VPN** nur aus den eingetragenen
 Servern aus, schalten das VPN über die Schaltfläche neben der Adressleiste ein und aus und können mit „Meine IP
 prüfen“ sehen, welche Adresse Webseiten gerade sehen.
+
+### VPN für alle Nutzer
+
+Der Browser funktioniert **ohne VPN** ganz normal – das VPN ist ein Zusatz, den man einschalten kann, sobald es einen
+Server gibt. Damit nicht jeder Nutzer Adresse und Schlüssel eintippen muss, gibt es das **Server-Verzeichnis**:
+
+1. **Verzeichnis-Adresse festlegen** (einmal, vor dem Bauen): in [`package.json`](package.json) unter
+   `cubiq.vpnDirectory` – Vorgabe `https://vpn.cubiq.studio`. Das ist die Adresse deines (ersten) Cubiq-VPN-Servers.
+   Jeder Cubiq Browser fragt dort beim Start und alle drei Stunden nach der Liste der Server (`/servers`).
+2. **Server für alle öffnen** – auf dem Server:
+
+   ```bash
+   sudo cubiq-vpn public on     # jeder Cubiq Browser darf sich selbst anmelden
+   sudo cubiq-vpn admin-key     # Verwaltungsschlüssel fürs Verzeichnis (wird einmal angezeigt)
+   ```
+
+   Der Server unter der Verzeichnis-Adresse steht damit von selbst im Verzeichnis: **Jeder Browser zeigt ihn im
+   VPN-Menü an**, und beim ersten Einschalten holt sich der Browser einen eigenen Geräteschlüssel (`/enroll`).
+3. **Weitere Server freigeben** – im Admin-Bereich (`cubiq://admin`) → VPN-Server → **Für alle Nutzer**: einmal den
+   Verwaltungsschlüssel eintragen, dann Adresse des Servers eingeben und „Für alle freigeben“. Der Server muss selbst
+   mit `cubiq-vpn public on` geöffnet sein. Freigaben lassen sich dort auch wieder beenden.
+
+Grenzen im offenen Betrieb (in `/opt/cubiq/cubiq-vpn.env` änderbar): höchstens 5 neue Geräte je IP-Adresse und Tag
+(`ENROLL_PER_IP`), 5000 Geräte insgesamt (`MAX_DEVICES`), 3 gleichzeitige Verbindungen je Gerät, 1000 Tunnel
+(`MAX_TUNNELS`); Geräteschlüssel, die 90 Tage nicht benutzt wurden, verfallen. Mail-Ports bleiben gesperrt.
+
+**Wichtig:** Über einen geöffneten Server surfen fremde Leute mit **der IP-Adresse deines Servers**. Für das, was
+darüber läuft, spricht der Anbieter des Servers dich an. Der Server protokolliert weiterhin keine Ziele. Wer das nicht
+möchte, lässt den Server geschlossen (`cubiq-vpn public off`) und vergibt Zugangsschlüssel von Hand.
 
 ## Seiten übersetzen
 
@@ -354,6 +385,10 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
 - **Filterlisten:** solange sie eingeschaltet sind (Vorgabe: an) – kurz nach dem Start, wenn die Listen fehlen oder
   älter als einen Tag (Engine) bzw. drei Tage (Rechner-Liste) sind, sowie auf Knopfdruck. Geladen wird von
   `raw.githubusercontent.com` und `easylist.to`. Abschaltbar unter Einstellungen → Cubiq Shield.
+- **VPN-Verzeichnis:** beim Start und alle drei Stunden ein Abruf der Server-Liste von der eingebauten
+  Verzeichnis-Adresse (`cubiq.vpnDirectory`, siehe „VPN für alle Nutzer“). Übertragen wird nichts außer der Anfrage
+  selbst; der Betreiber des Verzeichnisses sieht dabei wie jeder Webserver die IP-Adresse. Beim ersten Verbinden mit
+  einem freigegebenen Server meldet sich der Browser dort an und bekommt einen zufälligen Geräteschlüssel.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
 - **Übersetzen:** nur auf Klick – die Seite wird dann über `translate.google.com` geladen (die Adresse der Seite geht
   an Google).
