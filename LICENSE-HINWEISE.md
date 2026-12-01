@@ -49,10 +49,11 @@ Docker selbst installiert der Installer aus dem offiziellen Docker-Repository (D
 
 ## Nicht enthalten, aber ansprechbar
 
-- **Filterlisten der Engine:** EasyList, EasyPrivacy, EasyList Cookie und EasyList Germany (© The EasyList authors,
-  wahlweise GPL-3.0 oder CC BY-SA 3.0), die uBlock-Filter samt Ersatz-Skripten (© Raymond Hill und Mitwirkende,
-  GPL-3.0) und Peter Lowe’s Liste. Sie sind nicht Teil des Programms: Der Browser lädt sie zur Laufzeit von
-  `raw.githubusercontent.com` (Spiegel im Ghostery-Projekt) und `easylist.to` und legt das Ergebnis im Benutzerordner ab.
+- **Filterlisten der Engine:** EasyList, EasyPrivacy, EasyList Germany und Fanboys Cookie-Liste (© The EasyList
+  authors, wahlweise GPL-3.0 oder CC BY-SA 3.0), die uBlock-Filter (© Raymond Hill und Mitwirkende, GPL-3.0) samt
+  ihren Skripten (als fertiges Paket vom Ghostery-Projekt) und Peter Lowe’s Liste. Sie sind nicht Teil des Programms:
+  Der Browser lädt sie zur Laufzeit direkt von ihren Herausgebern (`easylist.to`, `ublockorigin.github.io`,
+  `secure.fanboy.co.nz`, `pgl.yoyo.org`, `cdn.ghostery.com`) und legt das Ergebnis im Benutzerordner ab.
 - **Zusatz-Filterliste:** In den Einstellungen ist als Vorgabe die Adresse der Hosts-Liste von
   [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (MIT) eingetragen. Die Liste ist nicht Teil des Programms;
   sie wird nur geladen, wenn sie eingeschaltet wird, und liegt dann im Benutzerordner der App.

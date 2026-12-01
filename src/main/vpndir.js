@@ -36,7 +36,7 @@ function httpBase(serverUrl) {
   return `${secure ? 'https:' : 'http:'}//${u.host}`;
 }
 
-function request(method, url, { body, key, timeout = 8000 } = {}) {
+function request(method, url, { body, key, timeout = 8000, max = 256 * 1024 } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lib = u.protocol === 'https:' ? https : http;
@@ -52,7 +52,7 @@ function request(method, url, { body, key, timeout = 8000 } = {}) {
       let size = 0;
       res.on('data', (c) => {
         size += c.length;
-        if (size > 256 * 1024) req.destroy(new Error('too-large'));
+        if (size > max) req.destroy(new Error('too-large'));
         else chunks.push(c);
       });
       res.on('end', () => {
@@ -96,18 +96,31 @@ function cleanList(list) {
   return out;
 }
 
+// Öffentliche Abrufe (Server-Liste) gehen bei eingeschaltetem VPN durch den Tunnel: Der Browser gibt dafür seinen
+// eigenen Abruf mit („reader“ liefert den Text einer Adresse oder null, wenn direkt abgerufen werden soll).
+let reader = () => null;
+
+async function publicGet(url, options) {
+  const viaTunnel = reader(url, options || {});
+  if (viaTunnel) return JSON.parse(await viaTunnel);
+  return request('GET', url, options);
+}
+
 // Die Server, die für alle Nutzer gedacht sind.
 async function list() {
   const b = base();
   if (!b) throw new Error('no-directory');
-  const res = await request('GET', `${b}/servers`);
+  const res = await publicGet(`${b}/servers`);
+  // Nur eine echte Liste zählt – eine Wartungsseite oder halbe Antwort darf die bekannten Server nicht löschen.
+  if (!res || !Array.isArray(res.servers)) throw new Error('bad-answer');
   return cleanList(res.servers);
 }
 
 // Eigenen Geräteschlüssel für einen Server holen.
 async function enroll(serverUrl) {
   const res = await request('POST', `${httpBase(serverUrl)}/enroll`, { body: {} });
-  if (!res || typeof res.token !== 'string' || res.token.length < 16) throw new Error('enroll-failed');
+  // Der Schlüssel wandert in eine Kopfzeile – nur Zeichen, die dort sicher sind.
+  if (!res || typeof res.token !== 'string' || !/^[A-Za-z0-9_.~-]{16,200}$/.test(res.token)) throw new Error('enroll-failed');
   return res.token;
 }
 
@@ -133,4 +146,16 @@ async function adminRemove(key, url) {
   return cleanList(res.servers);
 }
 
-module.exports = { base, list, enroll, health, adminInfo, adminAdd, adminRemove };
+// Partner: Liste für alle Browser holen („have“ = Stand, den der Browser schon hat) bzw. als Verwaltung veröffentlichen.
+function partnersGet(have) {
+  const b = base();
+  if (!b) return Promise.reject(new Error('no-directory'));
+  const query = /^[0-9a-f]{16}$/.test(String(have || '')) ? `?have=${have}` : '';
+  return publicGet(`${b}/partners${query}`, { max: 5 * 1024 * 1024, timeout: 15000 });
+}
+
+function partnersPut(key, payload) {
+  return request('PUT', `${base()}/partners`, { key, body: payload, timeout: 20000 });
+}
+
+module.exports = { setReader: (fn) => (reader = fn), base, list, enroll, health, adminInfo, adminAdd, adminRemove, partnersGet, partnersPut };

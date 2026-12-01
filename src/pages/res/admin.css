@@ -505,3 +505,80 @@
 #share-servers {
   margin-top: 8px;
 }
+
+/* ---------------------------------------------------------------- Partner */
+
+#pt-status {
+  margin: 0;
+  padding: 14px 18px;
+}
+#pt-status:empty {
+  display: none;
+}
+
+.pt-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--color-base-850);
+}
+
+.pt-image-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pt-image-line .input {
+  flex: 1;
+  min-width: 220px;
+}
+.pt-preview {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--color-base-850);
+}
+
+.pt-places {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pt-places legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.pt-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.pt-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  accent-color: var(--color-primary-500);
+}
+.pt-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pt-check small {
+  color: var(--color-base-400);
+  font-size: 12.5px;
+}
+
+.pt-hours {
+  max-width: 120px;
+}

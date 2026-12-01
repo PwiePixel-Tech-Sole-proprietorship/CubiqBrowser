@@ -17,6 +17,24 @@
     <div class="nt-grid cube-bg"></div>
   </div>
 
+  <!-- Partner von Cubiq: Einblendung – eine Karte der Startseite, als Anzeige gekennzeichnet, lässt sich schließen -->
+  <aside class="nt-popup" id="partner-popup" aria-labelledby="partner-popup-name" hidden>
+    <header class="nt-popup-head">
+      <span class="nt-partners-tag" data-i18n="pt.tag"></span><span data-i18n="pt.title"></span>
+      <button class="btn-icon nt-popup-close" id="partner-popup-close" type="button" data-i18n-title="pt.close" data-i18n-aria="pt.close"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    </header>
+    <img class="nt-popup-img" id="partner-popup-img" alt="" hidden>
+    <div class="nt-popup-body">
+      <strong id="partner-popup-name"></strong>
+      <p id="partner-popup-text" hidden></p>
+      <small id="partner-popup-host" hidden></small>
+      <div class="nt-popup-actions">
+        <button class="btn btn-primary" id="partner-popup-open" type="button" data-i18n="pt.open"></button>
+        <button class="btn" id="partner-popup-later" type="button" data-i18n="pt.close"></button>
+      </div>
+    </div>
+  </aside>
+
   <main class="nt">
     <!-- Hero -->
     <header class="nt-hero">
@@ -47,6 +65,12 @@
     <section class="nt-section" aria-labelledby="shortcuts-title">
       <h2 class="nt-sr" id="shortcuts-title" data-i18n="nt.shortcuts"></h2>
       <ul class="nt-tiles" id="tiles"></ul>
+    </section>
+
+    <!-- Partner von Cubiq: Hinweise des Browsers selbst, als Anzeige gekennzeichnet -->
+    <section class="nt-section nt-partners" id="partners" aria-labelledby="partners-title" hidden>
+      <h2 class="nt-partners-head" id="partners-title"><span data-i18n="pt.title"></span><span class="nt-partners-tag" data-i18n="pt.tag"></span></h2>
+      <ul class="nt-partner-list" id="partner-list"></ul>
     </section>
 
     <!-- Status: Shield, VPN, HTTPS bzw. privates Fenster -->

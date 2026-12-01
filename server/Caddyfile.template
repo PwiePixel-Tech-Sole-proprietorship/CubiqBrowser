@@ -1,5 +1,5 @@
 # Cubiq VPN – Caddy vor dem VPN-Server: holt und erneuert das TLS-Zertifikat (Let's Encrypt) selbst und reicht
-# nur /tunnel (WebSocket), /health sowie /servers, /enroll und /admin (Verzeichnis und Selbstanmeldung) an den VPN-Container durch. Alles andere wird mit 404 beantwortet.
+# nur /tunnel (WebSocket), /health sowie /servers, /enroll, /admin und /partners (Verzeichnis, Selbstanmeldung, Partner) an den VPN-Container durch. Alles andere wird mit 404 beantwortet.
 #
 # Die Platzhalter {$VPN_HOST} und {$ACME_EMAIL} füllt Caddy beim Start aus der Umgebung des Containers
 # (siehe docker-compose.caddy.yml, Werte aus der .env). Es ist kein Ersetzen von Hand nötig.
@@ -24,7 +24,7 @@
 	# E-Mail für Let's Encrypt (Ablaufwarnungen); darf leer sein.
 	tls {$ACME_EMAIL}
 
-	@vpn path /tunnel /health /servers /enroll /admin
+	@vpn path /tunnel /health /servers /enroll /admin /partners
 	handle @vpn {
 		reverse_proxy cubiq-vpn:8080 {
 			# Der VPN-Server liest die Adresse des Browsers aus X-Real-IP (für die Sperre nach falschen Schlüsseln).

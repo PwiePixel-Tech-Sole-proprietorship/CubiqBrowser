@@ -255,9 +255,18 @@ function attach(session) {
 
   session.webRequest.onHeadersReceived((details, callback) => {
     const s = data.getSettings();
-    // Die Antwort einer neuen Hauptseite trifft ein (keine Weiterleitung): Ab jetzt gehören Anfragen dieses Tabs zu ihr.
-    if (details.resourceType === 'mainFrame' && details.webContentsId != null && !(details.statusCode >= 300 && details.statusCode < 400)) {
-      arrivingPerTab.set(details.webContentsId, { url: details.url, time: Date.now() });
+    // Die Antwort einer neuen Hauptseite trifft ein: Ab jetzt gehören Anfragen dieses Tabs zu ihr. Das gilt nur für
+    // Antworten, die die Seite wirklich ersetzen – also eine HTML-Seite, keine Weiterleitung, kein „kein Inhalt“
+    // (204/205) und kein Download. Sonst würden Anfragen der offenen Seite kurz der falschen Adresse zugerechnet.
+    if (details.resourceType === 'mainFrame' && details.webContentsId != null) {
+      const header = (name) => {
+        const key = Object.keys(details.responseHeaders || {}).find((k) => k.toLowerCase() === name);
+        return key ? String(details.responseHeaders[key][0] || '') : '';
+      };
+      const code = details.statusCode;
+      const page = code >= 200 && code < 300 && code !== 204 && code !== 205 && /^(text\/html|application\/xhtml\+xml)/i.test(header('content-type')) && !/^\s*attachment/i.test(header('content-disposition'));
+      if (page) arrivingPerTab.set(details.webContentsId, { url: details.url, time: Date.now() });
+      else if (!(code >= 300 && code < 400)) arrivingPerTab.delete(details.webContentsId);
     }
     if (s.blockThirdPartyCookies && details.resourceType !== 'mainFrame' && details.responseHeaders) {
       const { topHost, thirdParty } = context(details);
@@ -411,7 +420,9 @@ function scriptsFor(url) {
 
 // Alles, was eine Seite gleich beim Start braucht: Ausblend-Regeln und Skripte in einem Rutsch.
 function startFor(url) {
-  return { css: cosmeticCssFor(url), scripts: scriptsFor(url) };
+  const on = activeOn(url) && data.getSettings().filterListEnabled;
+  // „watch“: ob die Seite laufend nach neuen Werbeflächen abgesucht werden soll (nur wo es dafür Regeln gibt).
+  return { css: cosmeticCssFor(url), scripts: scriptsFor(url), watch: on ? adengine.cosmetics(url).watch : false };
 }
 
 // Ausblend-Regeln passend zu den Klassen und Kennungen, die auf der Seite vorkommen.

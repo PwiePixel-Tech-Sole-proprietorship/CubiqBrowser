@@ -23,20 +23,27 @@ if (window.location.protocol === 'cubiq:') {
 // 3) Werbeblocker auf der Seite: Skripte, die Werbung schon beim Laden abklemmen, und Ausblend-Regeln, die zu den
 //    Bausteinen der Seite passen. Die Regeln selbst kennt nur der Browser – hier werden sie nur angewandt.
 function adBlocker() {
+  let observe = false;
   try {
     // Muss vor den Skripten der Seite laufen – deshalb hier eine direkte (sehr kurze) Rückfrage.
     const start = ipcRenderer.sendSync('shield:start') || {};
+    observe = start.watch === true;
     if (start.css) webFrame.insertCSS(String(start.css), { cssOrigin: 'user' });
     if (Array.isArray(start.scripts)) for (const code of start.scripts) webFrame.executeJavaScript(String(code)).catch(() => {});
   } catch {
     /* ohne Skripte geht es auch */
   }
 
+  // Auf Seiten, für die es keine solchen Regeln gibt (z. B. YouTube), wird gar nicht erst beobachtet – das spart dort
+  // jede Arbeit neben dem Abspielen.
+  if (!observe) return;
+
   // Ausblend-Regeln passend zu dem, was auf der Seite vorkommt: Klassen und Kennungen werden gemeldet, sobald sie
   // auftauchen – auch bei Teilen, die erst später nachgeladen werden (Scrollen, eingeblendete Werbung).
   const seenClasses = new Set();
   const seenIds = new Set();
-  let queue = [];
+  let queue = []; // neu eingefügte Teile
+  let changed = new Set(); // Elemente, an denen sich Klasse oder Kennung geändert hat
   let timer = null;
 
   function collect(el, classes, ids) {
@@ -57,35 +64,53 @@ function adBlocker() {
     }
   }
 
+  // Neu eingefügte Teile werden samt Inhalt durchgesehen; bei Elementen, an denen sich nur Klasse oder Kennung
+  // geändert hat, reicht das Element selbst (sonst würde bei jedem Wechsel die halbe Seite neu abgesucht).
+  // Sehr große Seiten werden in Etappen abgearbeitet: Was in einem Durchgang nicht mehr drankommt, bleibt in der
+  // Warteschlange und ist im nächsten an der Reihe.
   function flush() {
     timer = null;
-    const roots = queue;
-    queue = [];
     const classes = [];
     const ids = [];
-    let budget = 20000; // Obergrenze je Durchgang – riesige Seiten werden in Etappen abgearbeitet
-    for (const root of roots) {
-      if (!root.isConnected) continue;
-      collect(root, classes, ids);
-      if (!root.firstElementChild) continue;
-      const all = root.querySelectorAll('[class],[id]');
-      for (let i = 0; i < all.length && budget > 0; i++, budget--) collect(all[i], classes, ids);
-      if (budget <= 0) break;
+    for (const node of changed) if (node.isConnected) collect(node, classes, ids);
+    changed = new Set();
+    let budget = 20000;
+    while (queue.length && budget > 0) {
+      const job = queue[0];
+      if (job.list === undefined) {
+        // noch nicht angefangen: das Element selbst, dann seinen Inhalt
+        if (!job.root.isConnected) {
+          queue.shift();
+          continue;
+        }
+        collect(job.root, classes, ids);
+        job.list = job.root.firstElementChild ? job.root.querySelectorAll('[class],[id]') : [];
+        job.index = 0;
+      }
+      while (job.index < job.list.length && budget > 0) {
+        collect(job.list[job.index++], classes, ids);
+        budget--;
+      }
+      if (job.index >= job.list.length) queue.shift();
     }
-    if (classes.length || ids.length) ipcRenderer.send('shield:dom', { classes: classes.slice(0, 4000), ids: ids.slice(0, 4000) });
+    for (let from = 0; from < Math.max(classes.length, ids.length); from += 4000) {
+      ipcRenderer.send('shield:dom', { classes: classes.slice(from, from + 4000), ids: ids.slice(from, from + 4000) });
+    }
+    if (queue.length) timer = setTimeout(flush, 60);
   }
 
-  function schedule(el) {
-    queue.push(el);
-    if (!timer) timer = setTimeout(flush, queue.length > 200 ? 50 : 250);
+  function schedule(el, subtree) {
+    if (subtree) queue.push({ root: el });
+    else changed.add(el);
+    if (!timer) timer = setTimeout(flush, 300);
   }
 
   function watch() {
-    schedule(document.documentElement);
+    schedule(document.documentElement, true);
     new MutationObserver((records) => {
       for (const record of records) {
-        if (record.type === 'attributes') schedule(record.target);
-        else for (const node of record.addedNodes) if (node.nodeType === 1) schedule(node);
+        if (record.type === 'attributes') schedule(record.target, false);
+        else for (const node of record.addedNodes) if (node.nodeType === 1) schedule(node, true);
       }
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
   }
