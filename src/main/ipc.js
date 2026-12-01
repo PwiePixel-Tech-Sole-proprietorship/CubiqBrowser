@@ -372,7 +372,7 @@ const internalApi = {
   'filterlist.update': async () => {
     // Beides zugleich: die großen Filterlisten (Engine) und die Rechner-Liste. Fehler der Rechner-Liste (z. B. eine
     // falsche Adresse) werden wie bisher gemeldet.
-    const enginePromise = adengine.update(sessions.mainSession()).catch(() => null);
+    const enginePromise = adengine.update((url) => sessions.fetchText(url, { timeout: 45000 })).catch(() => null);
     const count = await shield.updateList(sessions.mainSession());
     const engine = (await enginePromise) || adengine.status();
     return { count: count + (engine.network || 0) + (engine.cosmetic || 0), updated: Date.now() };

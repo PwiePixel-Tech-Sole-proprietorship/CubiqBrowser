@@ -126,18 +126,6 @@ function domStyles(url, classes, ids) {
   }
 }
 
-async function fetchText(session, url) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
-  try {
-    const res = await session.fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function build(texts, resources) {
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(path.join(__dirname, 'adengine-worker.js'), [], { serviceName: 'Cubiq Shield' });
@@ -159,16 +147,17 @@ function build(texts, resources) {
   });
 }
 
-// Listen holen (über die Sitzung – mit VPN also durch den Tunnel), Engine im Hintergrund bauen, speichern, einsetzen.
-function update(session) {
+// Listen holen, Engine im Hintergrund bauen, speichern, einsetzen. „fetchText(url)“ liefert den Text einer Adresse –
+// der Browser gibt hier seinen eigenen Abruf mit, der bei eingeschaltetem VPN durch den Tunnel geht.
+function update(fetchText) {
   if (updating) return updating;
   updating = (async () => {
     const urls = lists();
-    const results = await Promise.allSettled(urls.map((url) => fetchText(session, url)));
+    const results = await Promise.allSettled(urls.map((url) => fetchText(url)));
     const texts = results.filter((r) => r.status === 'fulfilled' && r.value.length > 50).map((r) => r.value);
     // Die wichtigsten Listen müssen dabei sein – eine halbe Engine wäre schlechter als die bisherige.
     if (texts.length < Math.ceil(fullLists.length * 0.8)) throw new Error('Die Filterlisten ließen sich nicht laden.');
-    const resources = await fetchText(session, RESOURCES).catch(() => null);
+    const resources = await fetchText(RESOURCES).catch(() => null);
     const built = await build(texts, resources);
     const bytes = Buffer.from(built.bytes);
     const next = FiltersEngine.deserialize(bytes);
@@ -185,9 +174,9 @@ function update(session) {
   return updating;
 }
 
-function autoUpdate(session) {
+function autoUpdate(fetchText) {
   if (engine && Date.now() - info.updated < MAX_AGE) return Promise.resolve(false);
-  return update(session).then(
+  return update(fetchText).then(
     () => true,
     (err) => {
       console.error('[shield] Filter-Engine:', err.message);

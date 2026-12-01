@@ -233,7 +233,7 @@ function start() {
     const refreshList = () => {
       const s = data.getSettings();
       shield.autoUpdate(sessions.mainSession());
-      if (s.shield && s.filterListEnabled) adengine.autoUpdate(sessions.mainSession());
+      if (s.shield && s.filterListEnabled) adengine.autoUpdate((url) => sessions.fetchText(url, { timeout: 45000 }));
     };
     setTimeout(refreshList, 4000);
     setInterval(refreshList, 6 * 3600 * 1000).unref();
