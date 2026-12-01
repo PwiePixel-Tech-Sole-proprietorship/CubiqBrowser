@@ -618,15 +618,30 @@ function renderVpn() {
   placeUnder(el, $('#vpn-button'));
 }
 
-$('#vpn-button').addEventListener('click', () => togglePanel('vpn', renderVpn));
+$('#vpn-button').addEventListener('click', () => {
+  togglePanel('vpn', renderVpn);
+  // Gibt es inzwischen (neue) Server für alle? Die Liste zeichnet sich neu, sobald sich etwas ändert.
+  if (state.panel === 'vpn') cubiq.invoke('vpn:sync').catch(() => {});
+});
+
+// Hat das Verbinden nicht geklappt, weil die Anmeldung am Server scheiterte, steht das im Menü.
+function showVpnResult(res) {
+  if (!res || res.ok !== false || !String(res.error || '').startsWith('enroll:')) return;
+  const out = $('#vpn-ip');
+  if (!out) return;
+  const code = String(res.error).slice(7);
+  out.textContent = t(code === 'rate' ? 'vpn.enrollRate' : code === 'full' ? 'vpn.enrollFull' : code === 'closed' ? 'vpn.enrollClosed' : 'vpn.enrollFailed');
+  out.classList.add('is-error');
+}
+
 $('#panel-vpn').addEventListener('click', async (e) => {
   if (e.target.closest('#vpn-power')) {
-    await cubiq.invoke('vpn:toggle', !state.settings.vpnEnabled);
+    showVpnResult(await cubiq.invoke('vpn:toggle', !state.settings.vpnEnabled));
     return;
   }
   const server = e.target.closest('[data-server]');
   if (server) {
-    await cubiq.invoke('vpn:select', server.dataset.server);
+    showVpnResult(await cubiq.invoke('vpn:select', server.dataset.server));
     return;
   }
   if (e.target.closest('#vpn-manage')) {

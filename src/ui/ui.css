@@ -857,6 +857,9 @@ body.maximized .window-controls .restore {
   font-size: 12px;
   color: var(--color-base-400);
 }
+.vpn-ip.is-error {
+  color: var(--danger, #e5484d);
+}
 
 /* Downloads-Panel */
 .panel-downloads {

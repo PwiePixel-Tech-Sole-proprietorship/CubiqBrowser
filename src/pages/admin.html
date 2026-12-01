@@ -146,6 +146,46 @@
           </div>
         </form>
 
+        <h3 class="set-subtitle" id="h-share" data-i18n="adm.share.title">Für alle Nutzer</h3>
+        <p class="set-lead adm-lead-small" data-i18n="adm.share.lead"></p>
+        <div class="card set-card">
+          <p class="row-note" id="share-status" role="status"></p>
+          <ul class="server-list" id="share-servers" aria-labelledby="h-share" tabindex="-1" hidden></ul>
+        </div>
+
+        <form class="card set-card set-form" id="share-key-form" novalidate aria-labelledby="l-share-key">
+          <div class="field">
+            <label for="share-key" id="l-share-key" data-i18n="adm.share.key">Verwaltungsschlüssel</label>
+            <div class="field-line">
+              <input class="input mono" id="share-key" type="password" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="d-share-key share-key-error">
+              <button class="btn-icon" type="button" data-reveal="share-key" data-reveal-kind="key" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+            <p class="field-hint" id="d-share-key" data-i18n="adm.share.keyHint"></p>
+          </div>
+          <p class="row-note error" id="share-key-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="share-key-save" type="submit"><svg class="icon icon-sm"><use href="#i-key"/></svg><span data-i18n="adm.share.keySave">Verbinden</span></button>
+            <button class="btn btn-ghost" id="share-key-clear" type="button" hidden><span data-i18n="adm.share.keyClear">Schlüssel entfernen</span></button>
+          </div>
+        </form>
+
+        <form class="card set-card set-form" id="share-form" novalidate aria-labelledby="h-share" hidden>
+          <div class="field">
+            <label for="share-name"><span data-i18n="adm.vpn.name">Name</span> <span class="muted" data-i18n="adm.optional">(optional)</span></label>
+            <input class="input" id="share-name" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="adm.share.namePlaceholder">
+          </div>
+          <div class="field">
+            <label for="share-url" data-i18n="adm.vpn.url">Adresse</label>
+            <input class="input mono" id="share-url" type="text" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="adm.vpn.urlPlaceholder" aria-describedby="d-share-url share-form-error">
+            <p class="field-hint" id="d-share-url" data-i18n="adm.share.urlHint"></p>
+          </div>
+          <p class="row-note error" id="share-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="share-add" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg><span data-i18n="adm.share.add">Für alle freigeben</span></button>
+            <span class="muted" id="share-form-busy" role="status" hidden data-i18n="adm.vpn.adding"></span>
+          </div>
+        </form>
+
         <h3 class="set-subtitle" data-i18n="adm.vpn.guide">So richtest du deinen Server ein</h3>
         <div class="card set-card set-guide">
           <ol class="guide-steps">

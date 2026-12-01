@@ -109,6 +109,38 @@
       'adm.vpn.err.noServer': 'Diesen Server gibt es nicht mehr.',
       'adm.vpn.err.closed': 'Die Verbindung zum Server ist abgebrochen.',
       'adm.vpn.err.other': 'Die Verbindung hat nicht geklappt ({detail}).',
+      'adm.share.title': 'Für alle Nutzer',
+      'adm.share.lead':
+        'Server, die du hier freigibst, bekommt jeder Cubiq Browser von selbst – ohne Schlüssel einzutippen. Jeder Browser meldet sich beim ersten Verbinden selbst am Server an. Bedenke: Über einen freigegebenen Server surfen dann fremde Leute mit der IP-Adresse dieses Servers.',
+      'adm.share.none': 'Dieser Browser hat kein Server-Verzeichnis eingestellt.',
+      'adm.share.needKey': 'Verzeichnis: {directory}. Trage den Verwaltungsschlüssel ein, um Server für alle freizugeben.',
+      'adm.share.connected': 'Verbunden mit {directory} · angemeldete Geräte: {devices} · gerade verbunden: {clients}',
+      'adm.share.empty': 'Noch kein Server für alle freigegeben.',
+      'adm.share.unreachable': 'Das Verzeichnis {directory} ist gerade nicht erreichbar.',
+      'adm.share.badKey': 'Der gespeicherte Verwaltungsschlüssel gilt nicht mehr. Trage den aktuellen ein.',
+      'adm.share.key': 'Verwaltungsschlüssel',
+      'adm.share.keyHint': 'Den Schlüssel zeigt dein VPN-Server einmal an: sudo cubiq-vpn admin-key',
+      'adm.share.keySave': 'Verbinden',
+      'adm.share.keyClear': 'Schlüssel entfernen',
+      'adm.share.keySaved': 'Mit dem Verzeichnis verbunden',
+      'adm.share.keyCleared': 'Verwaltungsschlüssel entfernt',
+      'adm.share.namePlaceholder': 'z. B. Cubiq Frankfurt',
+      'adm.share.urlHint': 'Der Server muss für alle geöffnet sein: sudo cubiq-vpn public on',
+      'adm.share.add': 'Für alle freigeben',
+      'adm.share.added': 'Server für alle freigegeben',
+      'adm.share.remove': 'Freigabe beenden',
+      'adm.share.removeTitle': 'Freigabe von „{name}“ beenden?',
+      'adm.share.removeText': 'Der Server verschwindet bei allen Nutzern aus dem VPN-Menü, sobald ihr Browser das Verzeichnis das nächste Mal abfragt (spätestens nach drei Stunden).',
+      'adm.share.removed': 'Freigabe beendet',
+      'adm.share.badge': 'Für alle',
+      'adm.share.self': 'meldet sich selbst an',
+      'adm.share.err.auth': 'Der Verwaltungsschlüssel stimmt nicht.',
+      'adm.share.err.locked': 'Zu viele Fehlversuche – das Verzeichnis nimmt zehn Minuten lang keinen Schlüssel mehr an.',
+      'adm.share.err.notPublic': 'Dieser Server ist nicht für alle geöffnet. Schalte das auf dem Server ein: sudo cubiq-vpn public on',
+      'adm.share.err.notCubiq': 'Unter dieser Adresse antwortet kein Cubiq-VPN-Server.',
+      'adm.share.err.noDirectory': 'Dieser Browser hat kein Server-Verzeichnis eingestellt.',
+      'adm.share.err.full': 'Das Verzeichnis ist voll (höchstens 50 Server).',
+
       'adm.vpn.guide': 'So richtest du deinen Server ein',
       'adm.vpn.guide1': 'Du brauchst einen eigenen Server, zum Beispiel einen gemieteten KVM-Server. Melde dich dort an.',
       'adm.vpn.guide2': 'Lege die Datei install.sh aus dem Cubiq-Browser-Projekt (Ordner „server“) auf dem Server ab und starte sie:',
@@ -312,6 +344,38 @@
       'adm.vpn.err.noServer': 'This server no longer exists.',
       'adm.vpn.err.closed': 'The connection to the server was lost.',
       'adm.vpn.err.other': 'The connection did not work ({detail}).',
+      'adm.share.title': 'For all users',
+      'adm.share.lead':
+        'Servers you publish here reach every Cubiq Browser automatically – nobody has to type in a key. Each browser signs itself in on first connect. Keep in mind: strangers will then browse with the IP address of that server.',
+      'adm.share.none': 'This browser has no server directory configured.',
+      'adm.share.needKey': 'Directory: {directory}. Enter the management key to publish servers for everyone.',
+      'adm.share.connected': 'Connected to {directory} · devices signed in: {devices} · connected right now: {clients}',
+      'adm.share.empty': 'No server published for everyone yet.',
+      'adm.share.unreachable': 'The directory {directory} cannot be reached right now.',
+      'adm.share.badKey': 'The stored management key is no longer valid. Enter the current one.',
+      'adm.share.key': 'Management key',
+      'adm.share.keyHint': 'Your VPN server shows the key once: sudo cubiq-vpn admin-key',
+      'adm.share.keySave': 'Connect',
+      'adm.share.keyClear': 'Remove key',
+      'adm.share.keySaved': 'Connected to the directory',
+      'adm.share.keyCleared': 'Management key removed',
+      'adm.share.namePlaceholder': 'e.g. Cubiq Frankfurt',
+      'adm.share.urlHint': 'The server must be open to everyone: sudo cubiq-vpn public on',
+      'adm.share.add': 'Publish for everyone',
+      'adm.share.added': 'Server published for everyone',
+      'adm.share.remove': 'Stop sharing',
+      'adm.share.removeTitle': 'Stop sharing “{name}”?',
+      'adm.share.removeText': 'The server disappears from every user’s VPN menu the next time their browser checks the directory (after three hours at the latest).',
+      'adm.share.removed': 'Sharing stopped',
+      'adm.share.badge': 'For everyone',
+      'adm.share.self': 'signs itself in',
+      'adm.share.err.auth': 'The management key is not correct.',
+      'adm.share.err.locked': 'Too many failed attempts – the directory will not accept a key for ten minutes.',
+      'adm.share.err.notPublic': 'This server is not open to everyone. Turn that on on the server: sudo cubiq-vpn public on',
+      'adm.share.err.notCubiq': 'No Cubiq VPN server answers at this address.',
+      'adm.share.err.noDirectory': 'This browser has no server directory configured.',
+      'adm.share.err.full': 'The directory is full (50 servers at most).',
+
       'adm.vpn.guide': 'How to set up your server',
       'adm.vpn.guide1': 'You need a server of your own, for example a rented KVM server. Log in to it.',
       'adm.vpn.guide2': 'Put the file install.sh from the Cubiq Browser project (folder “server”) on the server and run it:',
@@ -443,6 +507,10 @@
     tests: new Map(), // Server-ID -> { busy } | Ergebnis von vpn.test
     addBusy: false,
     addError: null, // { code, field }
+    share: null, // Ergebnis von vpn.share.state: { directory, hasKey, info, error }
+    shareBusy: false,
+    shareError: null, // Fehlerkennung beim Freigeben
+    shareKeyError: null, // Fehlerkennung beim Schlüssel
     installBusy: false,
     installError: null, // Fehlerkennung oder Fehlertext
     addonBusy: new Set(), // Add-ons, die gerade umgeschaltet werden
@@ -873,6 +941,7 @@
 
   function enterPanel() {
     loadPanelData();
+    loadShare();
     requestAnimationFrame(() => {
       const wanted = hashTarget();
       if (wanted && goTo(wanted, { smooth: false })) return;
@@ -924,6 +993,7 @@
     if (shownView !== 'panel') return;
     renderServers();
     renderAddForm();
+    renderShare();
     renderInstall();
     renderAddons();
     renderAccess();
@@ -990,7 +1060,10 @@
       if (connected != null && server.id === connected) title.append(el('span', { class: 'badge badge-live', text: t('vpn.connected') }));
 
       const meta = [hostOfServer(server.url), server.location && decodeSafe(String(server.location))].filter(Boolean).map(String);
-      if (!server.hasToken) meta.push(t('adm.vpn.noToken'));
+      if (server.shared) {
+        title.append(el('span', { class: 'badge badge-plain', text: t('adm.share.badge') }));
+        meta.push(t('adm.share.self'));
+      } else if (!server.hasToken) meta.push(t('adm.vpn.noToken'));
 
       const action = (what, label, iconName, cls) =>
         el(
@@ -1003,7 +1076,7 @@
         'div',
         { class: 'server-actions' },
         action('test', busy ? t('adm.vpn.testing') : t('adm.vpn.test'), 'bolt'),
-        action('remove', t('adm.vpn.remove'), 'trash', 'btn-ghost'),
+        server.shared ? null : action('remove', t('adm.vpn.remove'), 'trash', 'btn-ghost'),
       );
 
       const item = el(
@@ -1121,6 +1194,157 @@
       return;
     }
     fail((res && res.error) || 'unknown');
+  }
+
+  // ---- Für alle Nutzer: Server-Verzeichnis
+
+  function explainShareError(code) {
+    const c = String(code || '');
+    if (c === 'auth' || c === 'no-key') return t('adm.share.err.auth');
+    if (c === 'locked') return t('adm.share.err.locked');
+    if (c === 'not-public') return t('adm.share.err.notPublic');
+    if (c === 'not-cubiq' || /^http-404$/.test(c)) return t('adm.share.err.notCubiq');
+    if (c === 'no-directory') return t('adm.share.err.noDirectory');
+    if (c === 'full') return t('adm.share.err.full');
+    return explainVpnError(c);
+  }
+
+  async function loadShare() {
+    try {
+      state.share = await adminCall('vpn.share.state');
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      state.share = null;
+    }
+    if (shownView === 'panel') renderShare();
+  }
+
+  function renderShare() {
+    const share = state.share;
+    const status = $('#share-status');
+    const ul = $('#share-servers');
+    const directory = share && share.directory ? share.directory.replace(/^https?:\/\//, '') : '';
+    const connected = Boolean(share && share.hasKey && share.info);
+    $('#share-key-form').hidden = !share || !share.directory || connected;
+    $('#share-form').hidden = !connected;
+    $('#share-key-clear').hidden = !(share && share.hasKey);
+    $('#share-add').disabled = state.shareBusy;
+    $('#share-form-busy').hidden = !state.shareBusy;
+    showNote($('#share-form-error'), state.shareError ? explainShareError(state.shareError) : '');
+    showNote($('#share-key-error'), state.shareKeyError ? explainShareError(state.shareKeyError) : '');
+
+    let text = '';
+    if (!share) text = '';
+    else if (!share.directory) text = t('adm.share.none');
+    else if (!share.hasKey) text = t('adm.share.needKey', { directory });
+    else if (share.info) text = t('adm.share.connected', { directory, devices: share.info.devices, clients: share.info.clients });
+    else text = share.error === 'auth' ? t('adm.share.badKey') : t('adm.share.unreachable', { directory });
+    setText(status, text);
+
+    const list = connected ? share.info.servers : [];
+    const sig = JSON.stringify([list, connected]);
+    if (sigs.get('share') === sig) return;
+    sigs.set('share', sig);
+    ul.replaceChildren();
+    ul.hidden = !connected;
+    if (connected && !list.length) ul.append(el('li', {}, el('div', { class: 'server-text' }, el('div', { class: 'server-meta', text: t('adm.share.empty') }))));
+    for (const server of list) {
+      const name = String(server.name || hostOfServer(server.url));
+      const meta = [hostOfServer(server.url), server.location && String(server.location)].filter(Boolean).join(' · ');
+      ul.append(
+        el(
+          'li',
+          {},
+          el('span', { class: 'server-icon', 'aria-hidden': 'true' }, icon('server')),
+          el('div', { class: 'server-text' }, el('div', { class: 'server-name' }, el('span', { text: name }), el('span', { class: 'badge badge-plain', text: t('adm.share.badge') })), el('div', { class: 'server-meta', text: meta })),
+          el('div', { class: 'server-actions' }, el('button', { class: 'btn btn-sm btn-ghost', type: 'button', dataset: { shareRemove: server.url, name } }, icon('trash', 'icon-sm'), el('span', { text: t('adm.share.remove') }))),
+        ),
+      );
+    }
+  }
+
+  async function saveShareKey() {
+    const key = $('#share-key').value.trim();
+    if (!key) {
+      $('#share-key').focus();
+      return;
+    }
+    state.shareKeyError = null;
+    let res;
+    try {
+      res = await adminCall('vpn.share.setKey', key);
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      res = { ok: false, error: errText(err) };
+    }
+    if (shownView !== 'panel') return;
+    if (res && res.ok) {
+      $('#share-key-form').reset();
+      syncReveal();
+      toast(t('adm.share.keySaved'));
+      await loadShare();
+      return;
+    }
+    state.shareKeyError = (res && res.error) || 'unknown';
+    renderShare();
+    $('#share-key').focus();
+  }
+
+  async function clearShareKey() {
+    try {
+      await adminCall('vpn.share.setKey', '');
+    } catch (err) {
+      if (err instanceof LockedError) return;
+    }
+    toast(t('adm.share.keyCleared'));
+    await loadShare();
+  }
+
+  async function shareServer() {
+    if (state.shareBusy) return;
+    const url = $('#share-url').value.trim();
+    const name = $('#share-name').value.trim();
+    if (!url) {
+      state.shareError = 'bad-url';
+      renderShare();
+      $('#share-url').focus();
+      return;
+    }
+    state.shareBusy = true;
+    state.shareError = null;
+    renderShare();
+    let res;
+    try {
+      res = await adminCall('vpn.share.add', { url, name });
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      res = { ok: false, error: errText(err) };
+    }
+    if (shownView !== 'panel') return;
+    state.shareBusy = false;
+    if (res && res.ok) {
+      $('#share-form').reset();
+      toast(t('adm.share.added'));
+      await Promise.all([loadShare(), refreshSettings()]);
+      return;
+    }
+    state.shareError = (res && res.error) || 'unknown';
+    renderShare();
+    $('#share-url').focus();
+  }
+
+  async function unshareServer(url, name) {
+    const confirmed = await confirmDialog({ title: t('adm.share.removeTitle', { name }), text: t('adm.share.removeText'), okLabel: t('adm.share.remove') });
+    if (!confirmed || shownView !== 'panel') return;
+    let res;
+    try {
+      res = await adminCall('vpn.share.remove', url);
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      res = { ok: false };
+    }
+    toast(res && res.ok ? t('adm.share.removed') : t('adm.failed'), !(res && res.ok));
+    await Promise.all([loadShare(), refreshSettings()]);
   }
 
   // ---- Befehl aus der Anleitung kopieren
@@ -1650,6 +1874,27 @@
       event.preventDefault();
       addServer();
     });
+    $('#share-key-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveShareKey();
+    });
+    $('#share-key-clear').addEventListener('click', clearShareKey);
+    $('#share-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      shareServer();
+    });
+    $('#share-servers').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-share-remove]');
+      if (button) unshareServer(button.dataset.shareRemove, button.dataset.name);
+    });
+    for (const id of ['#share-url', '#share-key']) {
+      $(id).addEventListener('input', () => {
+        if (!state.shareError && !state.shareKeyError) return;
+        state.shareError = null;
+        state.shareKeyError = null;
+        renderShare();
+      });
+    }
     for (const id of ['#vpn-url', '#vpn-token']) {
       $(id).addEventListener('input', () => {
         if (!state.addError) return;

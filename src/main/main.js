@@ -237,6 +237,11 @@ function start() {
     };
     setTimeout(refreshList, 4000);
     setInterval(refreshList, 6 * 3600 * 1000).unref();
+
+    // VPN für alle: Server-Verzeichnis abfragen – nebenher, der Browser wartet nicht darauf.
+    const syncVpn = () => ipc.vpnSyncDirectory().catch(() => {});
+    setTimeout(syncVpn, 2500);
+    setInterval(syncVpn, 3 * 3600 * 1000).unref();
     data.events.on('settings', (key, value) => {
       if ((key === 'filterListEnabled' || key === 'shield') && value) refreshList();
     });

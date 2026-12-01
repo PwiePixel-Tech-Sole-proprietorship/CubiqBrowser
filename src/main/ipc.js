@@ -14,6 +14,8 @@ const passwords = require('./passwords');
 const addons = require('./addons');
 const totp = require('./totp');
 const adengine = require('./adengine');
+const vpndir = require('./vpndir');
+const crypto = require('node:crypto');
 const win = require('./window');
 const engines = require('../shared/engines');
 
@@ -53,6 +55,83 @@ function serverById(id) {
   return s ? { ...s, token: decrypt(s.token) } : null;
 }
 
+// ------------------------------------------------------------- VPN für alle (Server-Verzeichnis)
+
+// Server aus dem Verzeichnis brauchen keinen eingetippten Schlüssel: Der Browser meldet sich selbst an und bekommt
+// einen eigenen Geräteschlüssel. „fresh“ erzwingt einen neuen (wenn der alte nicht mehr gilt).
+async function ensureToken(server, fresh = false) {
+  if (!server || !server.shared || (server.token && !fresh)) return server;
+  const token = await vpndir.enroll(server.url);
+  const list = data.getSettings().vpnServers.map((x) => (x.id === server.id ? { ...x, token: encrypt(token) } : x));
+  data.setSetting('vpnServers', list);
+  return { ...server, token };
+}
+
+let syncing = null;
+let lastSync = 0;
+
+// Verzeichnis abfragen und die Server für alle in die Liste übernehmen. Eigene (vom Admin mit Schlüssel eingetragene)
+// Server bleiben unberührt. Ist das Verzeichnis nicht erreichbar, bleibt die Liste, wie sie ist.
+function vpnSyncDirectory() {
+  if (syncing) return syncing;
+  syncing = (async () => {
+    if (!vpndir.base()) return { ok: false, error: 'no-directory' };
+    let listed;
+    try {
+      listed = await vpndir.list();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    lastSync = Date.now();
+    const s = data.getSettings();
+    const own = s.vpnServers.filter((x) => !x.shared);
+    const before = s.vpnServers.filter((x) => x.shared);
+    const shared = [];
+    for (const item of listed) {
+      if (own.some((x) => x.url === item.url)) continue;
+      const known = before.find((x) => x.url === item.url);
+      const id = known ? known.id : `shared-${crypto.createHash('sha256').update(item.url).digest('hex').slice(0, 12)}`;
+      shared.push({ id, name: item.name, url: item.url, location: item.location, token: known ? known.token : '', shared: true });
+    }
+    const same = shared.length === before.length && shared.every((x, i) => x.id === before[i].id && x.name === before[i].name && x.location === before[i].location);
+    if (!same) {
+      const all = [...own, ...shared];
+      data.setSetting('vpnServers', all);
+      const selected = data.getSettings().vpnServer;
+      if (!all.some((x) => x.id === selected)) {
+        // Der gewählte Server wurde aus dem Verzeichnis genommen: auf den nächsten wechseln – gibt es keinen, VPN aus.
+        data.setSetting('vpnServer', all[0] ? all[0].id : null);
+        if (data.getSettings().vpnEnabled) await vpnSetEnabled(Boolean(all[0])).catch(() => {});
+      }
+    }
+    return { ok: true, count: shared.length };
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
+
+function directoryKey() {
+  return decrypt(data.getSettings().vpnDirectoryKey);
+}
+
+// Gilt der Geräteschlüssel eines Servers für alle nicht mehr (abgelaufen, Server neu aufgesetzt), holt der Browser
+// von selbst einen neuen – höchstens einmal pro Minute.
+let lastReEnroll = 0;
+vpn.on('status', (status) => {
+  if (status.state !== 'error' || status.error !== 'auth') return;
+  const s = data.getSettings();
+  const server = s.vpnEnabled && serverById(s.vpnServer);
+  if (!server || !server.shared || Date.now() - lastReEnroll < 60000) return;
+  lastReEnroll = Date.now();
+  ensureToken(server, true).then(
+    (next) => {
+      if (data.getSettings().vpnEnabled && data.getSettings().vpnServer === next.id) vpn.connect(next);
+    },
+    () => {},
+  );
+});
+
 async function vpnSetEnabled(enabled) {
   const s = data.getSettings();
   if (enabled) {
@@ -68,9 +147,22 @@ async function vpnSetEnabled(enabled) {
       }
       return { ok: false, error: 'no-server' };
     }
+    let ready;
+    try {
+      ready = await ensureToken(server);
+    } catch (err) {
+      // Anmeldung am Server hat nicht geklappt: VPN bleibt aus, der Browser läuft normal weiter.
+      if (s.vpnEnabled) {
+        data.setSetting('vpnEnabled', false);
+        vpn.disconnect();
+        applyResolver();
+        await sessions.applyProxyAll();
+      }
+      return { ok: false, error: `enroll:${err.message}` };
+    }
     data.setSetting('vpnServer', server.id);
     data.setSetting('vpnEnabled', true);
-    await vpn.connect(server);
+    await vpn.connect(ready);
   } else {
     data.setSetting('vpnEnabled', false);
     vpn.disconnect();
@@ -112,8 +204,18 @@ function webrtcPolicy() {
 
 async function vpnSelect(id) {
   if (!serverById(id)) return { ok: false };
-  data.setSetting('vpnServer', id);
-  if (data.getSettings().vpnEnabled) await vpn.connect(serverById(id));
+  if (data.getSettings().vpnEnabled) {
+    let ready;
+    try {
+      ready = await ensureToken(serverById(id));
+    } catch (err) {
+      return { ok: false, error: `enroll:${err.message}` };
+    }
+    data.setSetting('vpnServer', id);
+    await vpn.connect(ready);
+  } else {
+    data.setSetting('vpnServer', id);
+  }
   return { ok: true };
 }
 
@@ -193,7 +295,7 @@ function passwordContext(event) {
 const internalApi = {
   'settings.get': () => data.publicSettings(),
   'settings.set': (w, key, value) => {
-    const allowed = Object.keys(data.DEFAULT_SETTINGS).filter((k) => !['vpnServers', 'vpnEnabled', 'vpnServer', 'filterListUpdated', 'filterListCount', 'settingsVersion'].includes(k));
+    const allowed = Object.keys(data.DEFAULT_SETTINGS).filter((k) => !['vpnServers', 'vpnEnabled', 'vpnServer', 'vpnDirectoryKey', 'filterListUpdated', 'filterListCount', 'settingsVersion'].includes(k));
     if (!allowed.includes(key)) throw new Error('not-allowed');
     data.setSetting(key, value);
     if (key === 'filterListEnabled') shield.loadList();
@@ -246,6 +348,7 @@ const internalApi = {
   'vpn.remove': async (w, id) => {
     admin.required();
     const s = data.getSettings();
+    if (s.vpnServers.some((x) => x.id === id && x.shared)) throw new Error('shared-server'); // dafür gibt es vpn.share.remove
     data.setSetting('vpnServers', s.vpnServers.filter((x) => x.id !== id));
     if (s.vpnServer === id) {
       data.setSetting('vpnServer', data.getSettings().vpnServers[0]?.id || null);
@@ -254,9 +357,89 @@ const internalApi = {
     return data.publicSettings();
   },
   'vpn.test': async (w, id) => {
-    const server = serverById(String(id));
+    let server = serverById(String(id));
     if (!server) return { ok: false, error: 'no-server' };
-    return Vpn.test(server);
+    try {
+      server = await ensureToken(server);
+    } catch (err) {
+      return { ok: false, error: `enroll:${err.message}` };
+    }
+    const first = await Vpn.test(server);
+    if (first.ok || first.error !== 'auth' || !server.shared) return first;
+    // Geräteschlüssel gilt nicht mehr: neuen holen und noch einmal prüfen.
+    try {
+      return await Vpn.test(await ensureToken(server, true));
+    } catch (err) {
+      return { ok: false, error: `enroll:${err.message}` };
+    }
+  },
+  // ---- VPN für alle: Verzeichnis (lesen darf jeder Browser, ändern nur der Admin mit dem Verwaltungsschlüssel)
+  'vpn.share.sync': async () => {
+    if (Date.now() - lastSync < 60000) return { ok: true, cached: true };
+    return vpnSyncDirectory();
+  },
+  'vpn.share.state': async () => {
+    admin.required();
+    const key = directoryKey();
+    const out = { directory: vpndir.base(), hasKey: Boolean(key), info: null, error: null };
+    if (!out.directory || !key) return out;
+    try {
+      out.info = await vpndir.adminInfo(key);
+    } catch (err) {
+      out.error = err.message;
+    }
+    return out;
+  },
+  'vpn.share.setKey': async (w, key) => {
+    admin.required();
+    const value = String(key || '').trim();
+    if (!value) {
+      data.setSetting('vpnDirectoryKey', '');
+      return { ok: true };
+    }
+    if (!vpndir.base()) return { ok: false, error: 'no-directory' };
+    try {
+      const info = await vpndir.adminInfo(value);
+      data.setSetting('vpnDirectoryKey', encrypt(value));
+      return { ok: true, info };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+  'vpn.share.add': async (w, server) => {
+    admin.required();
+    const key = directoryKey();
+    if (!key) return { ok: false, error: 'no-key' };
+    const url = normalizeServerUrl(server?.url);
+    const withPath = new URL(url);
+    if (withPath.pathname === '/' || !withPath.pathname) withPath.pathname = '/tunnel';
+    let health;
+    try {
+      health = await vpndir.health(withPath.toString());
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    if (!health.ok) return { ok: false, error: 'not-cubiq' };
+    if (!health.public) return { ok: false, error: 'not-public' };
+    try {
+      await vpndir.adminAdd(key, { url: withPath.toString(), name: String(server?.name || '').trim().slice(0, 60) || health.name, location: health.location });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    await vpnSyncDirectory();
+    return { ok: true };
+  },
+  'vpn.share.remove': async (w, url) => {
+    admin.required();
+    const key = directoryKey();
+    if (!key) return { ok: false, error: 'no-key' };
+    try {
+      await vpndir.adminRemove(key, String(url));
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    await vpnSyncDirectory();
+    return { ok: true };
   },
   'vpn.autoConnect': (w, on) => data.setSetting('vpnAutoConnect', Boolean(on)),
   'vpn.checkIp': async () => {
@@ -590,6 +773,8 @@ function register() {
   handle('suggest', (w, input) => suggestions(String(input || ''), w.isPrivate));
   handle('vpn:toggle', (w, on) => vpnSetEnabled(Boolean(on)));
   handle('vpn:select', (w, id) => vpnSelect(String(id)));
+  // Beim Öffnen des VPN-Menüs: nachsehen, ob es neue Server für alle gibt (höchstens einmal pro Minute).
+  handle('vpn:sync', () => (Date.now() - lastSync < 60000 ? { ok: true, cached: true } : vpnSyncDirectory()));
   // „2-Faktor hinzufügen“: sucht auf der gerade sichtbaren Seite den Einrichtungs-QR-Code und legt ihn im Tresor ab.
   handle('totp:scan', async (w) => {
     const tab = w.activeTab();
@@ -654,4 +839,4 @@ function register() {
   });
 }
 
-module.exports = { register, vpnSetEnabled, applyResolver, webrtcPolicy, serverById, decrypt };
+module.exports = { register, vpnSetEnabled, vpnSyncDirectory, applyResolver, webrtcPolicy, serverById, decrypt };

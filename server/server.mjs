@@ -6,6 +6,12 @@
 //   node server.mjs token add <Name>    Zugangsschlüssel anlegen (wird einmal angezeigt)
 //   node server.mjs token list          Schlüssel auflisten
 //   node server.mjs token remove <Name> Schlüssel löschen
+//   node server.mjs admin-key           Verwaltungsschlüssel für das Server-Verzeichnis neu anlegen (einmal angezeigt)
+//   node server.mjs servers             Server-Verzeichnis anzeigen
+//
+// Öffentlicher Betrieb (PUBLIC_ACCESS=1): Jeder Cubiq Browser darf sich selbst anmelden (POST /enroll) und bekommt
+// einen eigenen Geräteschlüssel. Das Server-Verzeichnis (GET /servers) nennt den Browsern die Server, die für alle
+// gedacht sind; gepflegt wird es mit dem Verwaltungsschlüssel (POST/DELETE /servers) aus dem Admin-Bereich des Browsers.
 
 import http from 'node:http';
 import net from 'node:net';
@@ -15,7 +21,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -28,6 +34,17 @@ const BLOCKED_PORTS = new Set(
 );
 const MAX_STREAMS = Number(process.env.MAX_STREAMS || 512);
 const MAX_CLIENTS_PER_TOKEN = Number(process.env.MAX_CLIENTS_PER_TOKEN || 8);
+// Öffentlicher Betrieb: Selbstanmeldung für jeden Browser, mit Grenzen gegen Missbrauch.
+const PUBLIC_ACCESS = process.env.PUBLIC_ACCESS === '1';
+const PUBLIC_URL = String(process.env.PUBLIC_URL || '').trim(); // eigene Adresse fürs Verzeichnis, z. B. wss://vpn.example.org/tunnel
+const MAX_DEVICES = Number(process.env.MAX_DEVICES || 5000);
+const ENROLL_PER_IP = Number(process.env.ENROLL_PER_IP || 5); // neue Geräte je IP-Adresse und Tag
+const MAX_CLIENTS_PER_DEVICE = Number(process.env.MAX_CLIENTS_PER_DEVICE || 3);
+const MAX_TUNNELS = Number(process.env.MAX_TUNNELS || 1000);
+const DEVICE_IDLE_DAYS = Number(process.env.DEVICE_IDLE_DAYS || 90); // unbenutzte Geräteschlüssel verfallen
+const DEVICES_FILE = path.join(DATA_DIR, 'devices.json');
+const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
+const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 const HIGH_WATER = 4 * 1024 * 1024;
 const CONNECT_TIMEOUT = 20000;
 // Kopfzeilen mit der Browser-Adresse (X-Real-IP, CF-Connecting-IP) gelten nur, wenn die Anfrage von einem Proxy im
@@ -68,6 +85,101 @@ function writeTokens(list) {
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
+function writeJson(file, value) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
+  fs.renameSync(file + '.tmp', file);
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+// ------------------------------------------------------------- Geräteschlüssel (öffentlicher Betrieb)
+
+// Hash → { created, seen } (Tage seit 1970). Liegt im Speicher und wird verzögert auf die Platte geschrieben.
+const devices = new Map();
+let devicesDirty = false;
+const today = () => Math.floor(Date.now() / 86400000);
+
+function loadDevices() {
+  devices.clear();
+  const list = readJson(DEVICES_FILE, []);
+  if (Array.isArray(list)) for (const d of list) if (d && /^[0-9a-f]{64}$/.test(d.hash)) devices.set(d.hash, { created: d.created || 0, seen: d.seen || 0 });
+}
+
+function saveDevices() {
+  if (!devicesDirty) return;
+  devicesDirty = false;
+  try {
+    writeJson(DEVICES_FILE, [...devices].map(([hash, d]) => ({ hash, ...d })));
+  } catch (err) {
+    log('Geräteliste ließ sich nicht speichern:', err.message);
+  }
+}
+
+function pruneDevices() {
+  const limit = today() - DEVICE_IDLE_DAYS;
+  for (const [hash, d] of devices) {
+    if (Math.max(d.seen, d.created) < limit) {
+      devices.delete(hash);
+      devicesDirty = true;
+    }
+  }
+}
+
+function deviceEntry(hash) {
+  return { name: `gerät-${hash.slice(0, 10)}`, hash, device: true };
+}
+
+// ------------------------------------------------------------- Server-Verzeichnis und Verwaltungsschlüssel
+
+function validServerUrl(value) {
+  try {
+    const u = new URL(String(value));
+    // Unverschlüsselt (ws://) nur für den eigenen Rechner – zum Ausprobieren ohne Zertifikat.
+    const local = u.protocol === 'ws:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+    if ((u.protocol !== 'wss:' && !local) || !u.hostname || u.username || u.password || u.hash) return '';
+    if (u.pathname === '/' || u.pathname === '') u.pathname = '/tunnel';
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
+const cleanText = (value, max) => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+
+function listedServers() {
+  const list = readJson(SERVERS_FILE, []);
+  return Array.isArray(list) ? list.filter((x) => x && validServerUrl(x.url)) : [];
+}
+
+// Was die Browser zu sehen bekommen: dieser Server zuerst (wenn öffentlich), dann die eingetragenen.
+function directory() {
+  const out = [];
+  const own = PUBLIC_ACCESS ? validServerUrl(PUBLIC_URL) : '';
+  if (own) out.push({ name: NAME, url: own, location: LOCATION });
+  for (const x of listedServers()) {
+    const url = validServerUrl(x.url);
+    if (!out.some((o) => o.url === url)) out.push({ name: cleanText(x.name, 60) || new URL(url).hostname, url, location: cleanText(x.location, 60) });
+  }
+  return out.slice(0, 50);
+}
+
+function isAdminKey(key) {
+  if (!key || key.length < 20) return false;
+  const hash = Buffer.from(sha(key), 'hex');
+  const known = [];
+  if ((process.env.ADMIN_KEY || '').length >= 20) known.push(sha(process.env.ADMIN_KEY));
+  const stored = readJson(ADMIN_FILE, null);
+  if (stored && /^[0-9a-f]{64}$/.test(stored.hash)) known.push(stored.hash);
+  return known.some((h) => crypto.timingSafeEqual(Buffer.from(h, 'hex'), hash));
+}
+
 function envTokens() {
   return (process.env.VPN_TOKENS || '')
     .split(',')
@@ -78,6 +190,10 @@ function envTokens() {
 
 function findToken(token) {
   if (!token) return null;
+  if (PUBLIC_ACCESS && token.startsWith('cvpd_')) {
+    const h = sha(token);
+    return devices.has(h) ? deviceEntry(h) : null;
+  }
   const hash = Buffer.from(sha(token), 'hex');
   for (const entry of [...readTokens(), ...envTokens()]) {
     const other = Buffer.from(entry.hash, 'hex');
@@ -87,7 +203,23 @@ function findToken(token) {
 }
 
 function tokenStillValid(entry) {
+  if (entry.device) return PUBLIC_ACCESS && devices.has(entry.hash);
   return [...readTokens(), ...envTokens()].some((t) => t.hash === entry.hash);
+}
+
+if (process.argv[2] === 'admin-key') {
+  const key = 'cvpa_' + crypto.randomBytes(24).toString('base64url');
+  writeJson(ADMIN_FILE, { hash: sha(key), created: new Date().toISOString() });
+  console.log(`\nVerwaltungsschlüssel für das Server-Verzeichnis (wird nur jetzt angezeigt, der alte gilt nicht mehr):\n\n  ${key}\n`);
+  console.log('Im Cubiq Browser: Admin-Bereich → VPN-Server → „Für alle Nutzer“.\n');
+  process.exit(0);
+}
+
+if (process.argv[2] === 'servers') {
+  const list = directory();
+  if (!list.length) console.log('Das Verzeichnis ist leer. PUBLIC_ACCESS=1 und PUBLIC_URL setzen oder Server im Admin-Bereich des Browsers eintragen.');
+  for (const x of list) console.log(`${x.name}\t${x.url}\t${x.location}`);
+  process.exit(0);
 }
 
 if (process.argv[2] === 'token') {
@@ -307,14 +439,110 @@ function clientIp(req) {
   return net.isIP(given) ? given : peer;
 }
 
-const server = http.createServer((req, res) => {
-  if (req.url === '/' || req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ service: 'cubiq-vpn', name: NAME, location: LOCATION, version: VERSION, ok: true }));
-    return;
+const enrolled = new Map(); // IP -> { day, count }
+
+function json(res, code, body) {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req, limit = 4096) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('zu groß'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
+      } catch {
+        reject(new Error('kein JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+// Verwaltungsschlüssel prüfen – mit derselben Sperre nach Fehlversuchen wie beim Tunnel.
+function adminAllowed(req, res) {
+  const ip = clientIp(req);
+  const f = failed.get(ip);
+  if (f && f.until > Date.now()) {
+    json(res, 429, { error: 'locked' });
+    return false;
   }
+  const auth = String(req.headers.authorization || '');
+  if (isAdminKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '')) {
+    failed.delete(ip);
+    return true;
+  }
+  const count = (f?.count || 0) + 1;
+  failed.set(ip, { count, until: count >= 5 ? Date.now() + 10 * 60 * 1000 : 0 });
+  log(`abgewiesen: falscher Verwaltungsschlüssel von ${ip}`);
+  json(res, 401, { error: 'auth' });
+  return false;
+}
+
+async function handleHttp(req, res) {
+  const route = String(req.url || '').split('?')[0];
+  if (route === '/' || route === '/health') {
+    return json(res, 200, { service: 'cubiq-vpn', name: NAME, location: LOCATION, version: VERSION, ok: true, public: PUBLIC_ACCESS });
+  }
+
+  // Verzeichnis: welche Server sind für alle Browser gedacht?
+  if (route === '/servers' && req.method === 'GET') return json(res, 200, { servers: directory() });
+  if (route === '/servers' && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (!adminAllowed(req, res)) return undefined;
+    const body = await readBody(req);
+    const url = validServerUrl(body.url);
+    if (!url) return json(res, 400, { error: 'bad-url' });
+    let list = listedServers().filter((x) => validServerUrl(x.url) !== url);
+    if (req.method === 'POST') {
+      if (list.length >= 49) return json(res, 400, { error: 'full' });
+      list.push({ name: cleanText(body.name, 60), url, location: cleanText(body.location, 60), added: new Date().toISOString() });
+    }
+    writeJson(SERVERS_FILE, list);
+    log(`Verzeichnis: ${req.method === 'POST' ? 'eingetragen' : 'entfernt'} ${url}`);
+    return json(res, 200, { ok: true, servers: directory() });
+  }
+  // Verwaltungsschlüssel prüfen (für den Admin-Bereich des Browsers)
+  if (route === '/admin' && req.method === 'GET') {
+    if (!adminAllowed(req, res)) return undefined;
+    return json(res, 200, { ok: true, public: PUBLIC_ACCESS, devices: devices.size, clients: totalClients, servers: directory() });
+  }
+
+  // Selbstanmeldung: Der Browser holt sich einen eigenen Geräteschlüssel.
+  if (route === '/enroll' && req.method === 'POST') {
+    if (!PUBLIC_ACCESS) return json(res, 403, { error: 'closed' });
+    const ip = clientIp(req);
+    const e = enrolled.get(ip);
+    const day = today();
+    if (e && e.day === day && e.count >= ENROLL_PER_IP) return json(res, 429, { error: 'rate' });
+    if (devices.size >= MAX_DEVICES) pruneDevices();
+    if (devices.size >= MAX_DEVICES) return json(res, 503, { error: 'full' });
+    enrolled.set(ip, { day, count: e && e.day === day ? e.count + 1 : 1 });
+    if (enrolled.size > 50000) enrolled.delete(enrolled.keys().next().value);
+    const token = 'cvpd_' + crypto.randomBytes(24).toString('base64url');
+    devices.set(sha(token), { created: day, seen: day });
+    devicesDirty = true;
+    saveDevices();
+    log(`neues Gerät angemeldet (${ip}), Geräte: ${devices.size}`);
+    return json(res, 200, { token, name: NAME, location: LOCATION });
+  }
+
   res.writeHead(404, { 'Content-Type': 'text/plain' });
-  res.end('Not found');
+  return res.end('Not found');
+}
+
+const server = http.createServer((req, res) => {
+  handleHttp(req, res).catch(() => {
+    if (!res.headersSent) json(res, 400, { error: 'bad-request' });
+  });
 });
 
 const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2 * 1024 * 1024 });
@@ -343,7 +571,15 @@ server.on('upgrade', (req, socket, head) => {
     return reject(401, 'Unauthorized');
   }
   failed.delete(ip);
-  if ((activePerToken.get(entry.name) || 0) >= MAX_CLIENTS_PER_TOKEN) return reject(429, 'Too Many Requests');
+  if ((activePerToken.get(entry.name) || 0) >= (entry.device ? MAX_CLIENTS_PER_DEVICE : MAX_CLIENTS_PER_TOKEN)) return reject(429, 'Too Many Requests');
+  if (totalClients >= MAX_TUNNELS) return reject(503, 'Service Unavailable');
+  if (entry.device) {
+    const d = devices.get(entry.hash);
+    if (d && d.seen !== today()) {
+      d.seen = today();
+      devicesDirty = true;
+    }
+  }
 
   wss.handleUpgrade(req, socket, head, (ws) => handleTunnel(ws, entry, ip));
 });
@@ -353,6 +589,15 @@ wss.on('headers', (headers) => {
   if (LOCATION) headers.push(`X-Cubiq-Location: ${encodeURIComponent(LOCATION)}`);
 });
 
+// Geräteliste: regelmäßig sichern, alte Schlüssel verfallen lassen.
+loadDevices();
+setInterval(saveDevices, 60000).unref();
+setInterval(() => {
+  pruneDevices();
+  const day = today();
+  for (const [ip, e] of enrolled) if (e.day !== day) enrolled.delete(ip);
+}, 3600000).unref();
+
 setInterval(() => {
   const now = Date.now();
   for (const [ip, f] of failed) if (f.until < now && f.count < 5) failed.delete(ip);
@@ -361,7 +606,8 @@ setInterval(() => {
 
 server.listen(PORT, HOST, () => {
   const n = readTokens().length + envTokens().length;
-  log(`Cubiq VPN ${VERSION} läuft auf ${HOST}:${PORT} – ${n} Zugangsschlüssel${n ? '' : ' (noch keiner! node server.mjs token add <Name>)'}`);
+  log(`Cubiq VPN ${VERSION} läuft auf ${HOST}:${PORT} – ${n} Zugangsschlüssel${n || PUBLIC_ACCESS ? '' : ' (noch keiner! node server.mjs token add <Name>)'}`);
+  if (PUBLIC_ACCESS) log(`Öffentlicher Betrieb: Browser melden sich selbst an (${devices.size} Geräte bekannt, höchstens ${MAX_DEVICES}).`);
 });
 
 // Netz unter dem Seil: Ein unerwarteter Fehler in einer einzelnen Verbindung beendet nicht alle Tunnel.
@@ -371,6 +617,7 @@ process.on('unhandledRejection', (err) => log('Unerwarteter Fehler:', err && err
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     log('fährt herunter …');
+    saveDevices();
     for (const ws of wss.clients) ws.terminate();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();
