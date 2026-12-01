@@ -2,7 +2,7 @@
 // Läuft in jedem Tab, getrennt von der Webseite (eigene Welt – die Seite kann nichts davon aufrufen).
 // 1) Interne Seiten (cubiq://) bekommen ihre Schnittstelle.
 // 2) Auf Webseiten: Passwort-Manager (Anmeldedaten ausfüllen, abgeschickte Anmeldungen melden).
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 if (window.location.protocol === 'cubiq:') {
   contextBridge.exposeInMainWorld('cubiq', {
@@ -16,7 +16,81 @@ if (window.location.protocol === 'cubiq:') {
     },
   });
 } else if ((window.location.protocol === 'https:' || window.location.protocol === 'http:') && window.top === window) {
+  adBlocker();
   passwordManager();
+}
+
+// 3) Werbeblocker auf der Seite: Skripte, die Werbung schon beim Laden abklemmen, und Ausblend-Regeln, die zu den
+//    Bausteinen der Seite passen. Die Regeln selbst kennt nur der Browser – hier werden sie nur angewandt.
+function adBlocker() {
+  try {
+    // Muss vor den Skripten der Seite laufen – deshalb hier eine direkte (sehr kurze) Rückfrage.
+    const start = ipcRenderer.sendSync('shield:start') || {};
+    if (start.css) webFrame.insertCSS(String(start.css), { cssOrigin: 'user' });
+    if (Array.isArray(start.scripts)) for (const code of start.scripts) webFrame.executeJavaScript(String(code)).catch(() => {});
+  } catch {
+    /* ohne Skripte geht es auch */
+  }
+
+  // Ausblend-Regeln passend zu dem, was auf der Seite vorkommt: Klassen und Kennungen werden gemeldet, sobald sie
+  // auftauchen – auch bei Teilen, die erst später nachgeladen werden (Scrollen, eingeblendete Werbung).
+  const seenClasses = new Set();
+  const seenIds = new Set();
+  let queue = [];
+  let timer = null;
+
+  function collect(el, classes, ids) {
+    const id = el.id;
+    if (id && typeof id === 'string' && !seenIds.has(id)) {
+      seenIds.add(id);
+      ids.push(id);
+    }
+    const list = el.classList;
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const name = list[i];
+        if (!seenClasses.has(name)) {
+          seenClasses.add(name);
+          classes.push(name);
+        }
+      }
+    }
+  }
+
+  function flush() {
+    timer = null;
+    const roots = queue;
+    queue = [];
+    const classes = [];
+    const ids = [];
+    let budget = 20000; // Obergrenze je Durchgang – riesige Seiten werden in Etappen abgearbeitet
+    for (const root of roots) {
+      if (!root.isConnected) continue;
+      collect(root, classes, ids);
+      if (!root.firstElementChild) continue;
+      const all = root.querySelectorAll('[class],[id]');
+      for (let i = 0; i < all.length && budget > 0; i++, budget--) collect(all[i], classes, ids);
+      if (budget <= 0) break;
+    }
+    if (classes.length || ids.length) ipcRenderer.send('shield:dom', { classes: classes.slice(0, 4000), ids: ids.slice(0, 4000) });
+  }
+
+  function schedule(el) {
+    queue.push(el);
+    if (!timer) timer = setTimeout(flush, queue.length > 200 ? 50 : 250);
+  }
+
+  function watch() {
+    schedule(document.documentElement);
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes') schedule(record.target);
+        else for (const node of record.addedNodes) if (node.nodeType === 1) schedule(node);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
+  }
+  if (document.documentElement) watch();
+  else document.addEventListener('DOMContentLoaded', watch, { once: true });
 }
 
 function passwordManager() {

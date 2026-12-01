@@ -372,8 +372,11 @@ class CubiqWindow {
       this.update(tab);
     });
     // Werbeflächen ausblenden, die nach dem Blocken leer stehen bleiben würden (nur wenn Shield für die Seite an ist).
+    // Im Normalfall setzt die Seite die Regeln schon beim Start selbst (ohne Aufblitzen) – hier nur der Ersatzweg.
     wc.on('dom-ready', () => {
-      const css = shield.cosmeticCssFor(wc.getURL());
+      const url = wc.getURL();
+      if (shield.startedFor && shield.startedFor(wc) === url) return;
+      const css = shield.cosmeticCssFor(url);
       if (css) wc.insertCSS(css, { cssOrigin: 'user' }).catch(() => {});
     });
     wc.on('did-start-loading', () => {

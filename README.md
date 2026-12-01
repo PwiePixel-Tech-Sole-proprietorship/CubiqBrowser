@@ -7,7 +7,7 @@ Konto und schickt keine Telemetrie. Eingebaut sind **Cubiq Shield** (Tracker- un
 
 | Ordner / Datei | Inhalt |
 |---|---|
-| [`src/main/`](src/main) | Hauptprozess: Fenster und Tabs (`window.js`), Sitzungen und interne Seiten (`sessions.js`), Cubiq Shield (`shield.js`, `blocklist.js`), Cubiq VPN (`vpn.js`), Downloads, Tastenkürzel, Daten (`data.js`, `store.js`) |
+| [`src/main/`](src/main) | Hauptprozess: Fenster und Tabs (`window.js`), Sitzungen und interne Seiten (`sessions.js`), Cubiq Shield (`shield.js`, `adengine.js`, `blocklist.js`), Cubiq VPN (`vpn.js`), Downloads, Tastenkürzel, Daten (`data.js`, `store.js`) |
 | [`src/ui/`](src/ui) | Oberfläche des Fensters: Tabs, Adressleiste, Lesezeichenleiste, Menüs |
 | [`src/pages/`](src/pages) | Interne Seiten (`cubiq://newtab`, `settings`, `history`, `bookmarks`, `downloads`, `error`), unter `res/` Design, Symbole und Schrift |
 | [`src/preload/`](src/preload), [`src/shared/`](src/shared) | Brücke zwischen Seiten und Hauptprozess; Texte auf Deutsch und Englisch (`i18n.js`), Suchmaschinen (`engines.js`) |
@@ -58,23 +58,33 @@ Alle Kürzel stehen in [`src/main/shortcuts.js`](src/main/shortcuts.js).
 
 Das Schild-Symbol in der Adressleiste. Cubiq Shield
 
-- **blockt Anfragen an bekannte Werbe- und Tracking-Dienste** – nach einer eingebauten Liste
-  ([`src/main/blocklist.js`](src/main/blocklist.js)), Subdomains inklusive. Geblockt werden nur Anfragen, die eine Seite
-  an fremde Dienste schickt, nie die Seite selbst;
-- nutzt dazu eine große **Filterliste** (Vorgabe: die Liste von StevenBlack; Hosts-Format oder Regeln der Form
-  `||rechner^`). Sie ist von Haus aus an, wird kurz nach dem Start geladen und alle drei Tage aufgefrischt –
-  abschaltbar unter Einstellungen → Cubiq Shield;
-- **blendet Werbeflächen aus**, die nach dem Blocken leer auf der Seite stehen bleiben würden (nur eindeutige
-  Kennzeichen der großen Werbenetzwerke). Werbung, die eine Seite selbst im Video abspielt (z. B. YouTube), wird
-  nicht entfernt;
+- **blockt Werbung und Tracker mit einer Filter-Engine** ([`src/main/adengine.js`](src/main/adengine.js)), die die
+  großen Filterlisten versteht: EasyList, EasyPrivacy, EasyList Germany, die uBlock-Filter, Peter Lowe’s Liste und die
+  Listen gegen Cookie-Hinweise – zusammen rund 125 000 Netzwerk- und 70 000 Ausblend-Regeln. Sie erkennt Werbung auch
+  dann, wenn sie vom eigenen Server der Seite kommt (Pfad-Regeln), und beachtet die Ausnahmen der Listen, damit Seiten
+  nicht kaputtgehen;
+- **entfernt Werbung auf YouTube**: Die Listen bringen kleine Skripte mit, die die Werbedaten aus den Antworten von
+  YouTube herausnehmen, bevor der Player sie sieht. Weil YouTube das laufend ändert, werden die Listen **täglich**
+  aufgefrischt;
+- **blendet Werbeflächen aus** – schon beim Aufbau der Seite, ohne Aufblitzen, passend zu dem, was auf der Seite
+  wirklich vorkommt;
+- ersetzt geblockte Zähl-Skripte, auf die sich Seiten verlassen, durch **harmlose Platzhalter**, damit die Seite
+  weiterläuft;
+- hat darunter weiter die **eingebaute Liste** ([`src/main/blocklist.js`](src/main/blocklist.js)) und eine
+  **Rechner-Liste** (Vorgabe: StevenBlack; Hosts-Format oder Regeln der Form `||rechner^`) – sie greifen sofort, auch
+  bevor die Engine das erste Mal geladen ist;
 - **blockt Drittanbieter-Cookies** (eingebettete fremde Anbieter können keine Cookies setzen oder lesen);
 - lädt Seiten **nur verschlüsselt (HTTPS-Only)** – kann eine Seite das nicht, erscheint ein Hinweis, und du kannst für
   sie eine Ausnahme erlauben;
 - sendet **Global Privacy Control** (und „Do Not Track“) mit jeder Anfrage.
 
 Funktioniert eine Seite nicht richtig, lässt sich Shield über das Schild-Symbol für genau diese Seite ausschalten.
-Jeder Punkt hat in den Einstellungen einen eigenen Schalter. Shield arbeitet mit Listen von Rechnernamen, nicht mit
-Regeln für einzelne Seitenelemente – Werbung, die eine Seite selbst ausliefert, bleibt sichtbar.
+Jeder Punkt hat in den Einstellungen einen eigenen Schalter.
+
+**Schnell bleibt es so:** Die fertige Engine liegt im Profil und ist beim Start in rund 20 ms geladen. Gebaut wird sie
+aus den Listen in einem eigenen Hintergrundprozess, der Browser stockt dabei nicht. Eine Anfrage zu prüfen dauert etwa
+ein Hunderttausendstel einer Sekunde – und jede geblockte Anfrage spart Ladezeit. Kein Werbeblocker erwischt alles:
+Neue Werbeformen brauchen manchmal ein paar Tage, bis die Listen sie kennen.
 
 ## Cubiq VPN
 
@@ -341,9 +351,9 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
 
 - **Suchvorschläge:** Was du in die Adressleiste tippst, geht an die gewählte Suchmaschine. Abschaltbar unter
   Einstellungen → Suche; dann kommen Vorschläge nur aus Verlauf und Lesezeichen.
-- **Filterliste:** solange sie eingeschaltet ist (Vorgabe: an) – ein Abruf der eingetragenen Adresse kurz nach dem
-  Start, wenn die Liste fehlt oder älter als drei Tage ist, sowie auf Knopfdruck (Vorgabe:
-  `raw.githubusercontent.com`). Abschaltbar unter Einstellungen → Cubiq Shield.
+- **Filterlisten:** solange sie eingeschaltet sind (Vorgabe: an) – kurz nach dem Start, wenn die Listen fehlen oder
+  älter als einen Tag (Engine) bzw. drei Tage (Rechner-Liste) sind, sowie auf Knopfdruck. Geladen wird von
+  `raw.githubusercontent.com` und `easylist.to`. Abschaltbar unter Einstellungen → Cubiq Shield.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
 - **Übersetzen:** nur auf Klick – die Seite wird dann über `translate.google.com` geladen (die Adresse der Seite geht
   an Google).

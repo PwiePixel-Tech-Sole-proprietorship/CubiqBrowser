@@ -78,13 +78,13 @@
       'set.shield.gpcDesc':
         'Sagt jeder Webseite: „Bitte meine Daten nicht verkaufen oder weitergeben“ (zusammen mit „Do Not Track“). Ob sich eine Seite daran hält, entscheidet sie selbst.',
 
-      'set.filter.title': 'Zusatz-Filterliste',
-      'set.filter.on': 'Zusatz-Filterliste verwenden',
+      'set.filter.title': 'Filterlisten',
+      'set.filter.on': 'Große Filterlisten verwenden',
       'set.filter.onDesc':
-        'Cubiq Shield bringt schon eine eigene Liste mit. Mit einer Zusatzliste werden noch mehr Werbe- und Tracker-Adressen geblockt.',
-      'set.filter.url': 'Adresse der Liste',
+        'EasyList, EasyPrivacy, die uBlock-Filter und weitere: Sie blocken auch Werbung, die vom Server der Seite selbst kommt, entfernen Werbung auf YouTube und blenden Werbeflächen und Cookie-Hinweise aus. Werden täglich von selbst aufgefrischt.',
+      'set.filter.url': 'Zusätzliche Rechner-Liste',
       'set.filter.urlDesc':
-        'Eine Liste im Hosts-Format, erreichbar über https://. Sie wird nicht von selbst aktualisiert – nur beim ersten Einschalten, nach einer neuen Adresse oder wenn du auf „Jetzt aktualisieren“ klickst.',
+        'Eine Liste im Hosts-Format, erreichbar über https://. Sie ergänzt die großen Filterlisten und wird alle drei Tage aufgefrischt.',
       'set.filter.update': 'Jetzt aktualisieren',
       'set.filter.loading': 'Liste wird geladen …',
       'set.filter.status': '{count} Einträge · zuletzt aktualisiert am {date}',
@@ -283,12 +283,13 @@
       'set.shield.gpcDesc':
         'Tells every website: “Please do not sell or share my data” (together with “Do Not Track”). Whether a site respects that is up to the site.',
 
-      'set.filter.title': 'Extra filter list',
-      'set.filter.on': 'Use extra filter list',
-      'set.filter.onDesc': 'Cubiq Shield already ships with its own list. An extra list blocks even more ad and tracker addresses.',
-      'set.filter.url': 'List address',
+      'set.filter.title': 'Filter lists',
+      'set.filter.on': 'Use the large filter lists',
+      'set.filter.onDesc':
+        'EasyList, EasyPrivacy, the uBlock filters and more: they also block ads served by the site itself, remove ads on YouTube and hide ad slots and cookie notices. Refreshed automatically every day.',
+      'set.filter.url': 'Additional host list',
       'set.filter.urlDesc':
-        'A list in hosts format, reachable via https://. It does not update by itself – only when first turned on, after a new address, or when you click “Update now”.',
+        'A list in hosts format, reachable via https://. It complements the large filter lists and is refreshed every three days.',
       'set.filter.update': 'Update now',
       'set.filter.loading': 'Downloading list …',
       'set.filter.status': '{count} entries · last updated {date}',
@@ -427,6 +428,7 @@
     info: null, // app.info
     engines: [],
     stats: null,
+    engine: null, // Stand der Filter-Engine (Anzahl Regeln, letzte Aktualisierung)
     tests: new Map(), // Server-ID -> { busy } | Ergebnis von vpn.test
     vpnBusy: false,
     vpnWanted: false, // was der Schalter zeigen soll, solange das Umschalten läuft
@@ -609,6 +611,7 @@
 
   async function refreshSettings() {
     try {
+      state.engine = await api.call('shield.engine').catch(() => null);
       applySettings(await api.call('settings.get'));
     } catch {
       renderAll();
@@ -762,11 +765,12 @@
     }
 
     // Zusatz-Filterliste
-    const count = Number(s.filterListCount) || 0;
+    const engine = state.engine || {};
+    const count = (Number(s.filterListCount) || 0) + (Number(engine.network) || 0) + (Number(engine.cosmetic) || 0);
     let status;
     if (state.filterBusy) status = t('set.filter.loading');
-    else if (count && s.filterListUpdated) {
-      status = t('set.filter.status', { count: fmtNumber(count), date: fmtDate(s.filterListUpdated) });
+    else if (count && (s.filterListUpdated || engine.updated)) {
+      status = t('set.filter.status', { count: fmtNumber(count), date: fmtDate(Math.max(Number(s.filterListUpdated) || 0, Number(engine.updated) || 0)) });
       if (!s.filterListEnabled) status += ` · ${t('set.filter.off')}`;
     } else status = s.filterListEnabled ? t('set.filter.statusNone') : t('set.filter.statusOffNone');
     setText($('#filter-status'), status);
@@ -1450,6 +1454,10 @@
 
     wire();
     api.on('settings', applySettings);
+    api.on('shield-engine', (status) => {
+      state.engine = status;
+      renderShield();
+    });
     api.on('vpn', (status) => {
       state.vpn = status;
       renderVpnStatus();

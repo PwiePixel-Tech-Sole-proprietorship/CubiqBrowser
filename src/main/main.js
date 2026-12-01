@@ -32,6 +32,7 @@ function start() {
   const sessionRestore = require('./session-restore');
   const ipc = require('./ipc');
   const admin = require('./admin');
+  const adengine = require('./adengine');
   const passwords = require('./passwords');
   const addons = require('./addons');
   const win = require('./window');
@@ -98,6 +99,7 @@ function start() {
     passwords.init();
     downloads.init();
     shield.loadList();
+    adengine.init();
     shield.setTopUrlResolver((wcId) => {
       let found = null;
       win.eachTab((tab) => {
@@ -156,6 +158,7 @@ function start() {
     });
     data.events.on('shortcuts', () => toInternalPages('shortcuts', data.listShortcuts()));
     admin.events.on('change', (state) => toInternalPages('admin', state));
+    adengine.events.on('updated', (status) => toInternalPages('shield-engine', status));
     passwords.events.on('change', (list) => toInternalPages('passwords', list));
     // Tresor gesperrt/entsperrt oder Einträge geändert: Seiten und Schlüssel-Symbol nachziehen.
     passwords.events.on('state', (state) => {
@@ -227,7 +230,11 @@ function start() {
     pendingUrls = [];
 
     // Filterliste des Werbeblockers aktuell halten (kurz nach dem Start, danach alle sechs Stunden prüfen).
-    const refreshList = () => shield.autoUpdate(sessions.mainSession());
+    const refreshList = () => {
+      const s = data.getSettings();
+      shield.autoUpdate(sessions.mainSession());
+      if (s.shield && s.filterListEnabled) adengine.autoUpdate((url) => sessions.fetchText(url, { timeout: 45000 }));
+    };
     setTimeout(refreshList, 4000);
     setInterval(refreshList, 6 * 3600 * 1000).unref();
     data.events.on('settings', (key, value) => {
