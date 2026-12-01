@@ -15,6 +15,7 @@ Lizenzen bleiben unberührt; die Rechte daran liegen bei den jeweiligen Urhebern
 | [Chromium](https://www.chromium.org) samt der darin enthaltenen Bibliotheken (u. a. V8, Node.js, FFmpeg) | Darstellung der Webseiten, Netzwerk, JavaScript | BSD-3-Clause (Chromium) und die Lizenzen der einzelnen Bibliotheken, darunter MIT, Apache-2.0 und LGPL | `LICENSES.chromium.html` im Programmordner |
 | [ws](https://github.com/websockets/ws) 8.18.3 | WebSocket-Tunnel von Cubiq VPN (im Browser und im Server) | MIT – siehe unten | `node_modules/ws/LICENSE`, Text unten |
 | [jsQR](https://github.com/cozmo/jsQR) 1.4.0 | Liest den QR-Code beim Einrichten von 2-Faktor-Codes | Apache-2.0 – © cozmo | `node_modules/jsqr/LICENSE` (im Programm enthalten) |
+| [@ghostery/adblocker](https://github.com/ghostery/adblocker) 2.20.3 | Filter-Engine von Cubiq Shield (wertet die Filterlisten aus) | MPL-2.0 – © Ghostery GmbH; unverändert eingebunden, Quelltext unter dem Link | `node_modules/@ghostery/adblocker/LICENSE` (im Programm enthalten) |
 | [Inter](https://rsms.me/inter/) | Schrift der Oberfläche und der internen Seiten (`src/pages/res/inter.woff2`) | SIL Open Font License 1.1 – © 2016 The Inter Project Authors | [`src/pages/res/OFL-Inter.txt`](src/pages/res/OFL-Inter.txt) |
 
 Die beiden Dateien `LICENSE.electron.txt` und `LICENSES.chromium.html` legt electron-builder beim Bauen in den
@@ -48,6 +49,10 @@ Docker selbst installiert der Installer aus dem offiziellen Docker-Repository (D
 
 ## Nicht enthalten, aber ansprechbar
 
+- **Filterlisten der Engine:** EasyList, EasyPrivacy, EasyList Cookie und EasyList Germany (© The EasyList authors,
+  wahlweise GPL-3.0 oder CC BY-SA 3.0), die uBlock-Filter samt Ersatz-Skripten (© Raymond Hill und Mitwirkende,
+  GPL-3.0) und Peter Lowe’s Liste. Sie sind nicht Teil des Programms: Der Browser lädt sie zur Laufzeit von
+  `raw.githubusercontent.com` (Spiegel im Ghostery-Projekt) und `easylist.to` und legt das Ergebnis im Benutzerordner ab.
 - **Zusatz-Filterliste:** In den Einstellungen ist als Vorgabe die Adresse der Hosts-Liste von
   [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (MIT) eingetragen. Die Liste ist nicht Teil des Programms;
   sie wird nur geladen, wenn sie eingeschaltet wird, und liegt dann im Benutzerordner der App.

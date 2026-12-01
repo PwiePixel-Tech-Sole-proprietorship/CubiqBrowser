@@ -13,6 +13,7 @@ const admin = require('./admin');
 const passwords = require('./passwords');
 const addons = require('./addons');
 const totp = require('./totp');
+const adengine = require('./adengine');
 const win = require('./window');
 const engines = require('../shared/engines');
 
@@ -369,9 +370,14 @@ const internalApi = {
     return true;
   },
   'filterlist.update': async () => {
+    // Beides zugleich: die großen Filterlisten (Engine) und die Rechner-Liste. Fehler der Rechner-Liste (z. B. eine
+    // falsche Adresse) werden wie bisher gemeldet.
+    const enginePromise = adengine.update(sessions.mainSession()).catch(() => null);
     const count = await shield.updateList(sessions.mainSession());
-    return { count, updated: Date.now() };
+    const engine = (await enginePromise) || adengine.status();
+    return { count: count + (engine.network || 0) + (engine.cosmetic || 0), updated: Date.now() };
   },
+  'shield.engine': () => adengine.status(),
   'app.info': () => ({
     version: app.getVersion(),
     chrome: process.versions.chrome,
@@ -422,6 +428,32 @@ const internalApi = {
 };
 
 // Aus dem Tab (Preload, nicht von der Webseite erreichbar): Anmeldedaten zum Ausfüllen bzw. ein abgeschicktes Formular.
+// Aus dem Tab (Preload): Skripte des Werbeblockers für diese Seite – und Ausblend-Regeln passend zum Seiteninhalt.
+function registerShieldChannels() {
+  const started = new WeakMap(); // Tab → Adresse, für die die Regeln schon beim Start gesetzt wurden
+  ipcMain.on('shield:start', (event) => {
+    let out = { css: '', scripts: [] };
+    try {
+      const frame = event.senderFrame;
+      if (frame && frame === event.sender.mainFrame) {
+        out = shield.startFor(frame.url);
+        started.set(event.sender, frame.url);
+      }
+    } catch {
+      /* Rahmen ist schon weg */
+    }
+    event.returnValue = out;
+  });
+  shield.startedFor = (wc) => started.get(wc) || '';
+  ipcMain.on('shield:dom', (event, found) => {
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame || !found) return;
+    const list = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === 'string' && v.length < 120).slice(0, 4000) : []);
+    const css = shield.domCssFor(frame.url, list(found.classes), list(found.ids));
+    if (css && !event.sender.isDestroyed()) event.sender.insertCSS(css, { cssOrigin: 'user' }).catch(() => {});
+  });
+}
+
 function registerPasswordChannels() {
   ipcMain.handle('pw:query', (event) => {
     const ctx = passwordContext(event);
@@ -457,6 +489,7 @@ function registerPasswordChannels() {
 
 function register() {
   registerPasswordChannels();
+  registerShieldChannels();
   ipcMain.handle('internal', async (event, method, ...args) => {
     const entry = fromInternal(event);
     if (!entry || !internalApi[method]) throw new Error('not-allowed');

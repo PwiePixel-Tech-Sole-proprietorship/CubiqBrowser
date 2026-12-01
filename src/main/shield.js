@@ -8,6 +8,7 @@ const { EventEmitter } = require('node:events');
 const { app } = require('electron');
 const data = require('./data');
 const builtin = require('./blocklist');
+const adengine = require('./adengine');
 
 const events = new EventEmitter();
 const builtinSet = new Set(builtin);
@@ -136,7 +137,18 @@ function context(details) {
   const topHost = top ? hostOf(top) : '';
   const reqHost = hostOf(details.url);
   const thirdParty = Boolean(topHost && reqHost && siteOf(topHost) !== siteOf(reqHost));
-  return { topHost, reqHost, thirdParty };
+  return { top, topHost, reqHost, thirdParty };
+}
+
+// Ein geblocktes Skript durch seinen harmlosen Ersatz vertreten (leere Funktionen mit denselben Namen), damit Seiten,
+// die sich auf das Skript verlassen, weiterlaufen. Läuft in dem Rahmen, der das Skript angefordert hat.
+function replaceScript(details, code) {
+  try {
+    const frame = details.frame;
+    if (frame && !frame.isDestroyed()) frame.executeJavaScript(code).catch(() => {});
+  } catch {
+    /* Rahmen ist schon weg */
+  }
 }
 
 function onBlocked(wcId) {
@@ -180,10 +192,22 @@ function attach(session) {
     }
 
     if (details.resourceType !== 'mainFrame' && /^(https?|wss?):/.test(url)) {
-      const { topHost, reqHost, thirdParty } = context(details);
-      if (thirdParty && shieldActiveFor(topHost) && (isListed(reqHost) || pathListed(reqHost, url))) {
-        if (details.webContentsId != null) onBlocked(details.webContentsId);
-        return callback({ cancel: true });
+      const { top, topHost, reqHost, thirdParty } = context(details);
+      if (shieldActiveFor(topHost)) {
+        // Zuerst die Filter-Engine (große Listen mit Pfad-Regeln, Ausnahmen und Ersatz-Skripten) – sie erkennt auch
+        // Werbung vom eigenen Rechner der Seite. Ihre ausdrücklichen Ausnahmen gelten, damit Seiten nicht kaputtgehen.
+        let verdict = null;
+        if (s.filterListEnabled && top && /^https?:/.test(top)) verdict = adengine.check(url, top, details.resourceType);
+        if (verdict && !verdict.allow) {
+          if (details.webContentsId != null) onBlocked(details.webContentsId);
+          if (verdict.replace) replaceScript(details, verdict.replace);
+          return callback({ cancel: true });
+        }
+        // Danach die einfachen Rechner-Listen (eingebaut und nachgeladen) – sie greifen auch ohne Engine.
+        if (!verdict && thirdParty && (isListed(reqHost) || pathListed(reqHost, url))) {
+          if (details.webContentsId != null) onBlocked(details.webContentsId);
+          return callback({ cancel: true });
+        }
       }
     }
     callback({});
@@ -216,6 +240,19 @@ function attach(session) {
           if (key.toLowerCase() === 'set-cookie') delete headers[key];
         }
         return callback({ responseHeaders: headers });
+      }
+    }
+    // Manche Filterregeln verschärfen die Inhaltsrichtlinie einer Seite (gegen eingebettete Werbeskripte).
+    if (s.filterListEnabled && details.responseHeaders && (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame')) {
+      const top = details.resourceType === 'mainFrame' ? details.url : topUrlFor(details);
+      if (top && /^https?:/.test(top) && shieldActiveFor(hostOf(top))) {
+        const csp = adengine.csp(details.url, top, details.resourceType);
+        if (csp) {
+          const headers = { ...details.responseHeaders };
+          const name = Object.keys(headers).find((k) => k.toLowerCase() === 'content-security-policy') || 'Content-Security-Policy';
+          headers[name] = [...(headers[name] || []), csp];
+          return callback({ responseHeaders: headers });
+        }
       }
     }
     callback({});
@@ -328,9 +365,32 @@ iframe[src*="amazon-adsystem.com"], [data-ad-slot], [data-ad-client], [data-goog
 { display: none !important; }
 `;
 
-function cosmeticCssFor(url) {
+function activeOn(url) {
   const host = hostOf(url);
-  return /^https?:/i.test(url) && host && shieldActiveFor(host) ? COSMETIC_CSS : '';
+  return Boolean(/^https?:/i.test(url) && host && shieldActiveFor(host));
+}
+
+function cosmeticCssFor(url) {
+  if (!activeOn(url)) return '';
+  const extra = data.getSettings().filterListEnabled ? adengine.cosmetics(url).styles : '';
+  return `${COSMETIC_CSS}\n${extra}`;
+}
+
+// Skripte, die Werbung schon beim Laden der Seite abklemmen (laufen vor den Skripten der Seite).
+function scriptsFor(url) {
+  if (!activeOn(url) || !data.getSettings().filterListEnabled) return [];
+  return adengine.cosmetics(url).scripts;
+}
+
+// Alles, was eine Seite gleich beim Start braucht: Ausblend-Regeln und Skripte in einem Rutsch.
+function startFor(url) {
+  return { css: cosmeticCssFor(url), scripts: scriptsFor(url) };
+}
+
+// Ausblend-Regeln passend zu den Klassen und Kennungen, die auf der Seite vorkommen.
+function domCssFor(url, classes, ids) {
+  if (!activeOn(url) || !data.getSettings().filterListEnabled) return '';
+  return adengine.domStyles(url, classes, ids);
 }
 
 // ------------------------------------------------------------- Pro Tab
@@ -402,6 +462,9 @@ module.exports = {
   updateList,
   autoUpdate,
   cosmeticCssFor,
+  scriptsFor,
+  startFor,
+  domCssFor,
   resetTab,
   blockedIn,
   forgetTab,
