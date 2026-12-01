@@ -584,6 +584,9 @@ services:
       MAX_DEVICES: "${MAX_DEVICES:-5000}"
       ENROLL_PER_IP: "${ENROLL_PER_IP:-5}"
       MAX_TUNNELS: "${MAX_TUNNELS:-1000}"
+      MAX_TUNNELS_PER_IP: "${MAX_TUNNELS_PER_IP:-30}"
+      MAX_CLIENTS_PER_DEVICE: "${MAX_CLIENTS_PER_DEVICE:-3}"
+      DEVICE_IDLE_DAYS: "${DEVICE_IDLE_DAYS:-90}"
     cap_drop:
       - ALL
     mem_limit: "${VPN_MEMORY:-512m}"
@@ -660,7 +663,7 @@ choose_mode() {
   fi
   warn "Belegt: Port $busy. Dort kann Caddy kein Zertifikat holen."
   note "Entweder den anderen Webserver stoppen und neu starten – oder ihn selbst als TLS-Proxy benutzen:"
-  note "er reicht dann /tunnel (WebSocket), /health, /servers, /enroll und /admin an http://127.0.0.1:$LOCAL_PORT"
+  note "er reicht dann /tunnel (WebSocket), /health, /servers, /enroll, /admin und /partners an http://127.0.0.1:$LOCAL_PORT"
   note "weiter und setzt X-Real-IP."
   if [ "$INTERACTIVE" = 1 ] &&
     confirm "Ohne eigenes TLS einrichten (nur 127.0.0.1:$LOCAL_PORT, dein Webserver davor)?" n; then
@@ -1250,7 +1253,7 @@ summary() {
   printf '\n  Im Cubiq Browser eintragen: Menü → Admin-Bereich → VPN-Server → Server hinzufügen\n'
   if [ "$MODE" = proxy ]; then
     printf '\n  Noch zu tun: Dein Webserver muss https://%s/tunnel (WebSocket), /health, /servers,\n' "$VHOST"
-    printf '  /enroll und /admin an http://127.0.0.1:%s weiterreichen und die Adresse des Browsers\n' "$LOCAL_PORT"
+    printf '  /enroll, /admin und /partners an http://127.0.0.1:%s weiterreichen und die Adresse des Browsers\n' "$LOCAL_PORT"
     printf '  als X-Real-IP mitgeben.\n'
   fi
   printf '\n  Der VPN-Server protokolliert keine Ziele (besuchte Seiten). Festgehalten werden nur Anmeldungen\n'
@@ -1374,6 +1377,10 @@ cmd_public() {
       note "Jeder Browser meldet sich selbst an. Fremde surfen dann mit der IP-Adresse dieses Servers –"
       note "für das, was darüber läuft, kann dich dein Anbieter ansprechen. Schließen: cubiq-vpn public off"
       note "Verwaltungsschlüssel fürs Server-Verzeichnis (für den Admin-Bereich des Browsers): cubiq-vpn admin-key"
+      if [ "$(current_mode)" = proxy ]; then
+        warn "Dein eigener Webserver muss dafür außer /tunnel und /health auch /servers, /enroll, /admin und /partners"
+        note "an http://127.0.0.1:$LOCAL_PORT weiterreichen (und X-Real-IP setzen) – sonst erreicht kein Browser die Anmeldung."
+      fi
       ;;
     off)
       take_lock
@@ -1498,7 +1505,9 @@ main() {
     restart)
       require_installed
       take_lock
-      compose restart </dev/null
+      # Neu anlegen statt nur neu starten: So gelten auch geänderte Einstellungen aus cubiq-vpn.env.
+      write_override
+      compose up -d --force-recreate </dev/null
       ;;
     logs)
       require_installed

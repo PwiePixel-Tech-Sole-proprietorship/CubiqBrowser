@@ -15,6 +15,7 @@ const addons = require('./addons');
 const totp = require('./totp');
 const adengine = require('./adengine');
 const vpndir = require('./vpndir');
+const partners = require('./partners');
 const crypto = require('node:crypto');
 const win = require('./window');
 const engines = require('../shared/engines');
@@ -67,8 +68,16 @@ async function ensureToken(server, fresh = false) {
   return { ...server, token };
 }
 
+// Derselbe Server? Die Adresse kann mit oder ohne „/tunnel“ eingetragen sein.
+const serverKey = (url) => String(url).replace(/\/tunnel\/?$/, '').replace(/\/$/, '').toLowerCase();
+const sameServer = (a, b) => serverKey(a) === serverKey(b);
+
+// Bei eingeschaltetem VPN geht der Abruf des Verzeichnisses durch den Tunnel.
+vpndir.setReader((url, options) => (data.getSettings().vpnEnabled && url.startsWith('https:') ? sessions.fetchText(url, { timeout: (options && options.timeout) || 10000, max: 6 * 1024 * 1024 }) : null));
+
 let syncing = null;
 let lastSync = 0;
+let vpnSeq = 0; // zählt Umschaltvorgänge: Ein älterer, der noch auf die Anmeldung wartet, gibt auf
 
 // Verzeichnis abfragen und die Server für alle in die Liste übernehmen. Eigene (vom Admin mit Schlüssel eingetragene)
 // Server bleiben unberührt. Ist das Verzeichnis nicht erreichbar, bleibt die Liste, wie sie ist.
@@ -88,20 +97,27 @@ function vpnSyncDirectory() {
     const before = s.vpnServers.filter((x) => x.shared);
     const shared = [];
     for (const item of listed) {
-      if (own.some((x) => x.url === item.url)) continue;
-      const known = before.find((x) => x.url === item.url);
+      if (own.some((x) => sameServer(x.url, item.url))) continue; // der Admin hat ihn hier schon mit eigenem Schlüssel
+      const known = before.find((x) => sameServer(x.url, item.url));
       const id = known ? known.id : `shared-${crypto.createHash('sha256').update(item.url).digest('hex').slice(0, 12)}`;
       shared.push({ id, name: item.name, url: item.url, location: item.location, token: known ? known.token : '', shared: true });
     }
-    const same = shared.length === before.length && shared.every((x, i) => x.id === before[i].id && x.name === before[i].name && x.location === before[i].location);
+    // Läuft das VPN gerade über einen Server, der nicht mehr im Verzeichnis steht, und gibt es keinen anderen, bleibt
+    // er vorerst stehen: Das Verzeichnis kann das VPN nicht aus der Ferne abschalten – sonst lägen plötzlich alle
+    // offenen Seiten ohne Schutz im Netz. Der Nutzer sieht den Zustand und entscheidet selbst.
+    const selectedNow = before.find((x) => x.id === s.vpnServer);
+    const delisted = selectedNow && !shared.some((x) => x.id === selectedNow.id);
+    if (delisted && s.vpnEnabled && !own.length && !shared.length) shared.push({ ...selectedNow, gone: true });
+    const same = shared.length === before.length && shared.every((x, i) => x.id === before[i].id && x.name === before[i].name && x.location === before[i].location && Boolean(x.gone) === Boolean(before[i].gone));
     if (!same) {
       const all = [...own, ...shared];
       data.setSetting('vpnServers', all);
       const selected = data.getSettings().vpnServer;
       if (!all.some((x) => x.id === selected)) {
-        // Der gewählte Server wurde aus dem Verzeichnis genommen: auf den nächsten wechseln – gibt es keinen, VPN aus.
+        // Der gewählte Server wurde aus dem Verzeichnis genommen: Es gibt einen anderen – auf den wechseln, der
+        // Tunnel bleibt dabei bestehen. (Gibt es keinen und das VPN ist an, greift der Fall oben.)
         data.setSetting('vpnServer', all[0] ? all[0].id : null);
-        if (data.getSettings().vpnEnabled) await vpnSetEnabled(Boolean(all[0])).catch(() => {});
+        if (data.getSettings().vpnEnabled && all[0]) await vpnSetEnabled(true).catch(() => {});
       }
     }
     return { ok: true, count: shared.length };
@@ -115,24 +131,45 @@ function directoryKey() {
   return decrypt(data.getSettings().vpnDirectoryKey);
 }
 
+// Stand der Partner für den Admin-Bereich – samt der Auskunft, ob das Verzeichnis schon verbunden ist.
+function partnerAdminState() {
+  return { ...partners.adminState(), hasKey: Boolean(directoryKey()) };
+}
+
 // Gilt der Geräteschlüssel eines Servers für alle nicht mehr (abgelaufen, Server neu aufgesetzt), holt der Browser
 // von selbst einen neuen – höchstens einmal pro Minute.
 let lastReEnroll = 0;
-vpn.on('status', (status) => {
-  if (status.state !== 'error' || status.error !== 'auth') return;
+let reEnrollTimer = null;
+
+function reEnroll() {
+  clearTimeout(reEnrollTimer);
   const s = data.getSettings();
   const server = s.vpnEnabled && serverById(s.vpnServer);
-  if (!server || !server.shared || Date.now() - lastReEnroll < 60000) return;
+  const status = vpn.status();
+  if (!server || !server.shared || status.state !== 'error' || status.error !== 'auth') return;
+  if (Date.now() - lastReEnroll < 60000) {
+    reEnrollTimer = setTimeout(reEnroll, 60000);
+    return;
+  }
   lastReEnroll = Date.now();
   ensureToken(server, true).then(
     (next) => {
       if (data.getSettings().vpnEnabled && data.getSettings().vpnServer === next.id) vpn.connect(next);
     },
-    () => {},
+    () => {
+      // Anmeldung gerade nicht möglich (Netz weg, Server voll …): in einer Minute noch einmal – das VPN soll nicht
+      // „an“ bleiben, ohne dass je wieder ein Tunnel entsteht.
+      reEnrollTimer = setTimeout(reEnroll, 60000);
+    },
   );
+}
+
+vpn.on('status', (status) => {
+  if (status.state === 'error' && status.error === 'auth') reEnroll();
 });
 
 async function vpnSetEnabled(enabled) {
+  const seq = ++vpnSeq;
   const s = data.getSettings();
   if (enabled) {
     const id = s.vpnServer || s.vpnServers[0]?.id;
@@ -160,6 +197,7 @@ async function vpnSetEnabled(enabled) {
       }
       return { ok: false, error: `enroll:${err.message}` };
     }
+    if (seq !== vpnSeq) return { ok: false, error: 'superseded' }; // inzwischen wurde anders entschieden
     data.setSetting('vpnServer', server.id);
     data.setSetting('vpnEnabled', true);
     await vpn.connect(ready);
@@ -204,6 +242,7 @@ function webrtcPolicy() {
 
 async function vpnSelect(id) {
   if (!serverById(id)) return { ok: false };
+  const seq = ++vpnSeq;
   if (data.getSettings().vpnEnabled) {
     let ready;
     try {
@@ -211,6 +250,8 @@ async function vpnSelect(id) {
     } catch (err) {
       return { ok: false, error: `enroll:${err.message}` };
     }
+    // Während der Anmeldung getrennt oder anders gewählt: nichts mehr verbinden.
+    if (seq !== vpnSeq || !data.getSettings().vpnEnabled) return { ok: false, error: 'superseded' };
     data.setSetting('vpnServer', id);
     await vpn.connect(ready);
   } else {
@@ -557,7 +598,8 @@ const internalApi = {
     // falsche Adresse) werden wie bisher gemeldet.
     const enginePromise = adengine.update((url) => sessions.fetchText(url, { timeout: 45000 })).catch(() => null);
     const count = await shield.updateList(sessions.mainSession());
-    const engine = (await enginePromise) || adengine.status();
+    const engine = await enginePromise;
+    if (!engine) throw new Error('Die großen Filterlisten ließen sich nicht laden.');
     return { count: count + (engine.network || 0) + (engine.cosmetic || 0), updated: Date.now() };
   },
   'shield.engine': () => adengine.status(),
@@ -605,6 +647,55 @@ const internalApi = {
       w.tab.view.webContents.loadURL(resolved).catch(() => {});
     }
   },
+  // ---- Partner: Kacheln für die Startseite (jeder) und die Verwaltung (nur Admin)
+  'partners.tiles': () => partners.tiles(),
+  'partners.open': (w, id, newTab) => {
+    const url = partners.urlOf(id); // die Adresse kommt aus der Liste, nicht von der Seite
+    if (!url) return;
+    if (newTab) w.createTab(url, { active: false });
+    else w.navigate(url); // im Tab, in dem die Kachel angeklickt wurde (das ist der aktive)
+  },
+  // Einblendung auf der Startseite: Vorschlag holen (nicht in privaten Fenstern) und bestätigen, wenn sie zu sehen war.
+  'partners.popup': (w) => (w.isPrivate ? null : partners.next('popup')),
+  'partners.shown': (w, id) => {
+    if (!w.isPrivate) partners.shown('popup', String(id));
+  },
+  'partners.admin': () => {
+    admin.required();
+    return partnerAdminState();
+  },
+  'partners.save': (w, partner) => {
+    admin.required();
+    partners.save(partner);
+    return partnerAdminState();
+  },
+  'partners.remove': (w, id) => {
+    admin.required();
+    partners.remove(String(id));
+    return partnerAdminState();
+  },
+  'partners.options': (w, options) => {
+    admin.required();
+    partners.setOptions(options);
+    return partnerAdminState();
+  },
+  'partners.discard': () => {
+    admin.required();
+    partners.discard();
+    return partnerAdminState();
+  },
+  'partners.publish': async () => {
+    admin.required();
+    const key = directoryKey();
+    if (!vpndir.base()) return { ok: false, error: 'no-directory' };
+    if (!key) return { ok: false, error: 'no-key' };
+    try {
+      await partners.publish(key);
+      return { ok: true, state: partnerAdminState() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
   'nav.internal': (w, page, section) => {
     if (INTERNAL_PAGES.includes(page)) w.win.openInternal(page, String(section || ''));
   },
@@ -615,7 +706,7 @@ const internalApi = {
 function registerShieldChannels() {
   const started = new WeakMap(); // Tab → Adresse, für die die Regeln schon beim Start gesetzt wurden
   ipcMain.on('shield:start', (event) => {
-    let out = { css: '', scripts: [] };
+    let out = { css: '', scripts: [], watch: false };
     try {
       const frame = event.senderFrame;
       if (frame && frame === event.sender.mainFrame) {
@@ -773,6 +864,16 @@ function register() {
   handle('suggest', (w, input) => suggestions(String(input || ''), w.isPrivate));
   handle('vpn:toggle', (w, on) => vpnSetEnabled(Boolean(on)));
   handle('vpn:select', (w, id) => vpnSelect(String(id)));
+  // Partner-Hinweis, der als Nächstes dran ist ('popup' oder 'banner') – in privaten Fenstern keiner.
+  // Nur die Leiste: Die Einblendung zeigt die Startseite selbst (siehe partners.popup).
+  handle('partner:next', (w) => (w.isPrivate ? null : partners.next('banner')));
+  on('partner:shown', (w, id) => {
+    if (!w.isPrivate) partners.shown('banner', String(id));
+  });
+  on('partner:open', (w, id) => {
+    const url = partners.urlOf(id);
+    if (url) w.navigate(url, { newTab: true });
+  });
   // Beim Öffnen des VPN-Menüs: nachsehen, ob es neue Server für alle gibt (höchstens einmal pro Minute).
   handle('vpn:sync', () => (Date.now() - lastSync < 60000 ? { ok: true, cached: true } : vpnSyncDirectory()));
   // „2-Faktor hinzufügen“: sucht auf der gerade sichtbaren Seite den Einrichtungs-QR-Code und legt ihn im Tresor ab.

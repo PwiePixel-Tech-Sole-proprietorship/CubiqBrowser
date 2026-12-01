@@ -81,7 +81,7 @@
       'set.filter.title': 'Filterlisten',
       'set.filter.on': 'Große Filterlisten verwenden',
       'set.filter.onDesc':
-        'EasyList, EasyPrivacy, die uBlock-Filter und weitere: Sie blocken auch Werbung, die vom Server der Seite selbst kommt, entfernen Werbung auf YouTube und blenden Werbeflächen und Cookie-Hinweise aus. Werden täglich von selbst aufgefrischt.',
+        'EasyList, EasyPrivacy, die uBlock-Filter und weitere: Sie blocken auch Werbung, die vom Server der Seite selbst kommt, entfernen Werbung auf YouTube und blenden Werbeflächen und Cookie-Hinweise aus. Werden alle acht Stunden von selbst aufgefrischt.',
       'set.filter.url': 'Zusätzliche Rechner-Liste',
       'set.filter.urlDesc':
         'Eine Liste im Hosts-Format, erreichbar über https://. Sie ergänzt die großen Filterlisten und wird alle drei Tage aufgefrischt.',
@@ -133,6 +133,11 @@
       'set.vpn.testing': 'Wird getestet …',
       'set.vpn.testOk': 'Erreichbar, Schlüssel stimmt. Antwort in {ms} ms.',
       'set.vpn.noToken': 'kein Zugangsschlüssel gespeichert',
+      'set.vpn.shared': 'für alle Nutzer',
+      'set.vpn.err.enroll': 'Die Anmeldung am VPN-Server hat nicht geklappt. Versuch es gleich noch einmal.',
+      'set.vpn.err.enrollRate': 'Von deinem Anschluss kamen heute schon zu viele neue Anmeldungen. Versuch es morgen wieder.',
+      'set.vpn.err.enrollFull': 'Dieser VPN-Server ist gerade voll. Wähle einen anderen oder versuch es später.',
+      'set.vpn.err.enrollClosed': 'Dieser VPN-Server nimmt gerade keine neuen Geräte an.',
       'set.vpn.err.badUrl': 'Das ist keine gültige Adresse. Gib etwas wie vpn.cubiq.studio oder wss://vpn.example.org ein.',
       'set.vpn.err.auth':
         'Der Server hat den Zugangsschlüssel abgelehnt. Prüfe, ob du ihn vollständig und ohne Leerzeichen kopiert hast.',
@@ -286,7 +291,7 @@
       'set.filter.title': 'Filter lists',
       'set.filter.on': 'Use the large filter lists',
       'set.filter.onDesc':
-        'EasyList, EasyPrivacy, the uBlock filters and more: they also block ads served by the site itself, remove ads on YouTube and hide ad slots and cookie notices. Refreshed automatically every day.',
+        'EasyList, EasyPrivacy, the uBlock filters and more: they also block ads served by the site itself, remove ads on YouTube and hide ad slots and cookie notices. Refreshed automatically every eight hours.',
       'set.filter.url': 'Additional host list',
       'set.filter.urlDesc':
         'A list in hosts format, reachable via https://. It complements the large filter lists and is refreshed every three days.',
@@ -338,6 +343,11 @@
       'set.vpn.testing': 'Testing …',
       'set.vpn.testOk': 'Reachable, key accepted. Responded in {ms} ms.',
       'set.vpn.noToken': 'no access key stored',
+      'set.vpn.shared': 'for all users',
+      'set.vpn.err.enroll': 'Signing in to the VPN server failed. Please try again in a moment.',
+      'set.vpn.err.enrollRate': 'Too many new sign-ins came from your connection today. Try again tomorrow.',
+      'set.vpn.err.enrollFull': 'This VPN server is full right now. Pick another one or try again later.',
+      'set.vpn.err.enrollClosed': 'This VPN server is not accepting new devices right now.',
       'set.vpn.err.badUrl': 'That is not a valid address. Enter something like vpn.cubiq.studio or wss://vpn.example.org.',
       'set.vpn.err.auth': 'The server rejected the access key. Check that you copied it completely and without spaces.',
       'set.vpn.err.notFound': 'The server was not found. Check the address for typos and that you are online.',
@@ -878,6 +888,10 @@
   // Übersetzt die Fehlerkennungen aus vpn.js / ipc.js in verständliche Sätze.
   function explainVpnError(code) {
     const c = String(code || '');
+    if (c.startsWith('enroll:')) {
+      const why = c.slice(7);
+      return t(why === 'rate' ? 'set.vpn.err.enrollRate' : why === 'full' ? 'set.vpn.err.enrollFull' : why === 'closed' ? 'set.vpn.err.enrollClosed' : 'set.vpn.err.enroll');
+    }
     if (/bad-url|Invalid URL/i.test(c)) return t('set.vpn.err.badUrl');
     if (c === 'auth') return t('set.vpn.err.auth');
     if (c === 'no-server') return t('set.vpn.err.noServer');
@@ -954,7 +968,7 @@
     renderVpnStatus();
     try {
       const res = await api.call('vpn.toggle', on);
-      if (res && res.ok === false) toast(res.error === 'no-server' ? t('set.vpn.noServerShort') : explainVpnError(res.error), true);
+      if (res && res.ok === false && res.error !== 'superseded') toast(res.error === 'no-server' ? t('set.vpn.noServerShort') : explainVpnError(res.error), true);
       else {
         if (res && res.status) state.vpn = res.status;
         toast(on ? t('set.vpn.toastOn') : t('set.vpn.toastOff'));
@@ -1003,7 +1017,8 @@
       if (isSelected) title.append(el('span', { class: 'badge badge-primary', text: t('set.vpn.selected') }));
 
       const meta = [server.location, hostOfServer(server.url)].filter(Boolean).map(String);
-      if (!server.hasToken) meta.push(t('set.vpn.noToken'));
+      if (server.shared) meta.push(t('set.vpn.shared'));
+      else if (!server.hasToken) meta.push(t('set.vpn.noToken'));
 
       const actions = el('div', { class: 'server-actions' });
       const action = (what, label, iconName) =>

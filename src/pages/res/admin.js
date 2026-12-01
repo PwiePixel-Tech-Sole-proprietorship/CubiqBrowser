@@ -19,6 +19,63 @@
       'adm.nav.label': 'Abschnitte des Admin-Bereichs',
       'adm.nav.vpn': 'VPN-Server',
       'adm.nav.addons': 'Add-ons',
+      'adm.nav.partners': 'Partner',
+      'adm.pt.lead':
+        'Partner, die du hier festlegst, zeigt der Browser selbst an – als Kachel auf der Startseite, als Leiste unter der Adressleiste oder als Einblendung. Weil die Hinweise zum Browser gehören und nicht zu einer Webseite, entfernt Cubiq Shield sie nicht. Sie sind immer als „Anzeige“ gekennzeichnet und lassen sich schließen.',
+      'adm.pt.list': 'Deine Partner',
+      'adm.pt.empty': 'Noch kein Partner festgelegt. Füge unten deinen ersten hinzu.',
+      'adm.pt.add': 'Partner hinzufügen',
+      'adm.pt.edit': 'Partner bearbeiten',
+      'adm.pt.name': 'Name',
+      'adm.pt.namePlaceholder': 'z. B. Musterfirma',
+      'adm.pt.text': 'Text',
+      'adm.pt.textPlaceholder': 'Ein kurzer Satz, höchstens 140 Zeichen',
+      'adm.pt.url': 'Adresse',
+      'adm.pt.urlHint': 'Wohin der Klick führt. Muss mit https:// beginnen.',
+      'adm.pt.image': 'Bild',
+      'adm.pt.imageHint': 'PNG, JPG, WebP oder GIF. Große Bilder werden von selbst verkleinert. Das Bild wird in die Liste eingebettet – beim Anzeigen wird nichts von fremden Servern geladen.',
+      'adm.pt.imageClear': 'Bild entfernen',
+      'adm.pt.places': 'Wo soll der Partner erscheinen?',
+      'adm.pt.tile': 'Kachel auf der Startseite',
+      'adm.pt.tileHint': 'Dauerhaft sichtbar, bis zu drei Partner gleichzeitig.',
+      'adm.pt.banner': 'Leiste unter der Adressleiste',
+      'adm.pt.bannerHint': 'Höchstens einmal am Tag, bleibt, bis man sie schließt.',
+      'adm.pt.popup': 'Einblendung (Popup)',
+      'adm.pt.popupHint': 'Erscheint auf einem neuen Tab oder nach dem Start – so oft, wie unten eingestellt.',
+      'adm.pt.active': 'Aktiv',
+      'adm.pt.activeHint': 'Ausgeschaltet bleibt der Partner gespeichert, wird aber nirgends gezeigt.',
+      'adm.pt.save': 'Partner speichern',
+      'adm.pt.saved': 'Partner gespeichert',
+      'adm.pt.removed': 'Partner entfernt',
+      'adm.pt.editBtn': 'Bearbeiten',
+      'adm.pt.remove': 'Entfernen',
+      'adm.pt.removeTitle': '„{name}“ entfernen?',
+      'adm.pt.removeText': 'Der Partner wird aus der Liste gelöscht. Für alle Nutzer gilt das erst, wenn du die Liste danach veröffentlichst.',
+      'adm.pt.inactive': 'ausgeschaltet',
+      'adm.pt.placeTile': 'Kachel',
+      'adm.pt.placeBanner': 'Leiste',
+      'adm.pt.placePopup': 'Popup',
+      'adm.pt.options': 'Einblendung',
+      'adm.pt.hours': 'Popup höchstens alle … Stunden',
+      'adm.pt.hoursHint': 'Zwischen zwei Popups liegt mindestens diese Zeit – egal, wie viele Partner es gibt. 24 heißt: höchstens eines am Tag.',
+      'adm.pt.hoursSave': 'Übernehmen',
+      'adm.pt.hoursSaved': 'Übernommen',
+      'adm.pt.publish': 'Für alle veröffentlichen',
+      'adm.pt.published': 'Veröffentlicht – alle Nutzer bekommen diesen Stand',
+      'adm.pt.discard': 'Änderungen verwerfen',
+      'adm.pt.discarded': 'Änderungen verworfen',
+      'adm.pt.discardTitle': 'Änderungen verwerfen?',
+      'adm.pt.discardText': 'Alles, was du seit dem letzten Veröffentlichen geändert hast, geht verloren. Es gilt wieder die veröffentlichte Liste.',
+      'adm.pt.st.local': 'Diese Partner gelten nur in diesem Browser. Für alle Nutzer brauchst du das Server-Verzeichnis (VPN-Server → „Für alle Nutzer“).',
+      'adm.pt.st.needKey': 'Diese Partner gelten bisher nur in diesem Browser. Um sie für alle Nutzer zu veröffentlichen, verbinde zuerst das Verzeichnis (VPN-Server → „Für alle Nutzer“).',
+      'adm.pt.st.changed': 'Geänderter Stand – bisher nur in diesem Browser sichtbar. Mit „Für alle veröffentlichen“ bekommen ihn alle Nutzer.',
+      'adm.pt.st.live': 'Veröffentlicht – alle Nutzer sehen diesen Stand (spätestens nach drei Stunden oder beim nächsten Start).',
+      'adm.pt.err.name': 'Gib dem Partner einen Namen.',
+      'adm.pt.err.url': 'Die Adresse muss mit https:// beginnen, zum Beispiel https://partner.example.',
+      'adm.pt.err.image': 'Dieses Bild lässt sich nicht verwenden. Nimm ein PNG, JPG, WebP oder GIF.',
+      'adm.pt.err.full': 'Mehr als {max} Partner gehen nicht. Entferne zuerst einen.',
+      'adm.pt.err.publish': 'Das Veröffentlichen hat nicht geklappt: {detail}',
+
       'adm.nav.access': 'Zugang',
 
       'adm.loadFailed': 'Der Admin-Bereich ließ sich nicht laden. Bitte lade die Seite neu.',
@@ -256,6 +313,63 @@
       'adm.nav.label': 'Admin area sections',
       'adm.nav.vpn': 'VPN servers',
       'adm.nav.addons': 'Add-ons',
+      'adm.nav.partners': 'Partners',
+      'adm.pt.lead':
+        'Partners you set here are shown by the browser itself – as a tile on the start page, as a bar below the address bar, or as a pop-up. Because these notices belong to the browser and not to a web page, Cubiq Shield does not remove them. They are always labelled “Ad” and can be closed.',
+      'adm.pt.list': 'Your partners',
+      'adm.pt.empty': 'No partner set yet. Add your first one below.',
+      'adm.pt.add': 'Add partner',
+      'adm.pt.edit': 'Edit partner',
+      'adm.pt.name': 'Name',
+      'adm.pt.namePlaceholder': 'e.g. Example Ltd.',
+      'adm.pt.text': 'Text',
+      'adm.pt.textPlaceholder': 'One short sentence, 140 characters at most',
+      'adm.pt.url': 'Address',
+      'adm.pt.urlHint': 'Where the click leads. Must start with https://.',
+      'adm.pt.image': 'Image',
+      'adm.pt.imageHint': 'PNG, JPG, WebP or GIF. Large images are scaled down automatically. The image is embedded in the list – nothing is loaded from other servers when it is shown.',
+      'adm.pt.imageClear': 'Remove image',
+      'adm.pt.places': 'Where should the partner appear?',
+      'adm.pt.tile': 'Tile on the start page',
+      'adm.pt.tileHint': 'Always visible, up to three partners at once.',
+      'adm.pt.banner': 'Bar below the address bar',
+      'adm.pt.bannerHint': 'Once a day at most, stays until it is closed.',
+      'adm.pt.popup': 'Pop-up',
+      'adm.pt.popupHint': 'Appears on a new tab or after start – as often as set below.',
+      'adm.pt.active': 'Active',
+      'adm.pt.activeHint': 'When turned off, the partner stays saved but is not shown anywhere.',
+      'adm.pt.save': 'Save partner',
+      'adm.pt.saved': 'Partner saved',
+      'adm.pt.removed': 'Partner removed',
+      'adm.pt.editBtn': 'Edit',
+      'adm.pt.remove': 'Remove',
+      'adm.pt.removeTitle': 'Remove “{name}”?',
+      'adm.pt.removeText': 'The partner is deleted from the list. For all users this only applies once you publish the list afterwards.',
+      'adm.pt.inactive': 'turned off',
+      'adm.pt.placeTile': 'tile',
+      'adm.pt.placeBanner': 'bar',
+      'adm.pt.placePopup': 'pop-up',
+      'adm.pt.options': 'Pop-up',
+      'adm.pt.hours': 'Pop-up at most every … hours',
+      'adm.pt.hoursHint': 'At least this much time passes between two pop-ups – no matter how many partners there are. 24 means: one a day at most.',
+      'adm.pt.hoursSave': 'Apply',
+      'adm.pt.hoursSaved': 'Applied',
+      'adm.pt.publish': 'Publish for everyone',
+      'adm.pt.published': 'Published – all users get this version',
+      'adm.pt.discard': 'Discard changes',
+      'adm.pt.discarded': 'Changes discarded',
+      'adm.pt.discardTitle': 'Discard changes?',
+      'adm.pt.discardText': 'Everything you changed since the last publish is lost. The published list applies again.',
+      'adm.pt.st.local': 'These partners only apply in this browser. For all users you need the server directory (VPN servers → “For all users”).',
+      'adm.pt.st.needKey': 'These partners only apply in this browser so far. To publish them for all users, connect the directory first (VPN servers → “For all users”).',
+      'adm.pt.st.changed': 'Changed version – only visible in this browser so far. “Publish for everyone” sends it to all users.',
+      'adm.pt.st.live': 'Published – all users see this version (after three hours at the latest, or at the next start).',
+      'adm.pt.err.name': 'Give the partner a name.',
+      'adm.pt.err.url': 'The address must start with https://, for example https://partner.example.',
+      'adm.pt.err.image': 'This image cannot be used. Use a PNG, JPG, WebP or GIF.',
+      'adm.pt.err.full': 'No more than {max} partners. Remove one first.',
+      'adm.pt.err.publish': 'Publishing failed: {detail}',
+
       'adm.nav.access': 'Access',
 
       'adm.loadFailed': 'The admin area could not be loaded. Please reload the page.',
@@ -507,6 +621,12 @@
     tests: new Map(), // Server-ID -> { busy } | Ergebnis von vpn.test
     addBusy: false,
     addError: null, // { code, field }
+    partners: null, // Ergebnis von partners.admin
+    ptError: null, // Fehlerkennung im Partner-Formular
+    ptEdit: null, // Kennung des Partners, der gerade bearbeitet wird
+    ptImage: '', // Bild im Formular (data:image/…)
+    ptReading: false, // ein Bild wird gerade eingelesen – solange wird nicht gespeichert
+    ptToken: 0, // zählt Formular-Wechsel: Ein verspätet fertig gelesenes Bild gehört nicht ins nächste Formular
     share: null, // Ergebnis von vpn.share.state: { directory, hasKey, info, error }
     shareBusy: false,
     shareError: null, // Fehlerkennung beim Freigeben
@@ -527,7 +647,7 @@
   const VERDICT_ICON = { ok: 'shieldCheck', review: 'search', risky: 'warn', none: 'info' };
   const LEVEL_RANK = { danger: 0, warn: 1, info: 2 };
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const SECTION_ALIAS = { server: 'vpn', servers: 'vpn', addon: 'addons', erweiterungen: 'addons', extensions: 'addons', zugang: 'access', passwort: 'access', password: 'access' };
+  const SECTION_ALIAS = { partner: 'partners', werbung: 'partners', server: 'vpn', servers: 'vpn', addon: 'addons', erweiterungen: 'addons', extensions: 'addons', zugang: 'access', passwort: 'access', password: 'access' };
   const ALL_SITES = new Set(['<all_urls>', '*://*/*', 'http://*/*', 'https://*/*', '*://*/', 'http://*/', 'https://*/']);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const sigs = new Map(); // merkt sich, womit eine Liste zuletzt gezeichnet wurde – spart unnötiges Neuzeichnen
@@ -754,6 +874,14 @@
     syncReveal();
     const dialog = $('#confirm');
     if (dialog.open) dialog.close();
+    state.shareBusy = false;
+    state.ptError = null;
+    state.ptEdit = null;
+    state.ptImage = '';
+    state.ptReading = false;
+    state.ptToken++;
+    state.shareError = null;
+    state.shareKeyError = null;
     state.setupError = null;
     state.loginError = null;
     state.addError = null;
@@ -942,6 +1070,7 @@
   function enterPanel() {
     loadPanelData();
     loadShare();
+    loadPartners();
     requestAnimationFrame(() => {
       const wanted = hashTarget();
       if (wanted && goTo(wanted, { smooth: false })) return;
@@ -994,6 +1123,7 @@
     renderServers();
     renderAddForm();
     renderShare();
+    renderPartners();
     renderInstall();
     renderAddons();
     renderAccess();
@@ -1282,7 +1412,7 @@
       $('#share-key-form').reset();
       syncReveal();
       toast(t('adm.share.keySaved'));
-      await loadShare();
+      await Promise.all([loadShare(), loadPartners()]);
       return;
     }
     state.shareKeyError = (res && res.error) || 'unknown';
@@ -1297,7 +1427,7 @@
       if (err instanceof LockedError) return;
     }
     toast(t('adm.share.keyCleared'));
-    await loadShare();
+    await Promise.all([loadShare(), loadPartners()]);
   }
 
   async function shareServer() {
@@ -1345,6 +1475,236 @@
     }
     toast(res && res.ok ? t('adm.share.removed') : t('adm.failed'), !(res && res.ok));
     await Promise.all([loadShare(), refreshSettings()]);
+  }
+
+  // ---------------------------------------------------------------- Partner
+
+  const PT_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+  const PT_MAX_IMAGE = 150000;
+
+  async function loadPartners() {
+    try {
+      state.partners = await adminCall('partners.admin');
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      state.partners = null;
+    }
+    if (shownView === 'panel') renderPartners();
+  }
+
+  function explainPartnerError(code) {
+    const c = String(code || '');
+    if (c === 'bad-name') return t('adm.pt.err.name');
+    if (c === 'bad-url') return t('adm.pt.err.url');
+    if (c === 'bad-image') return t('adm.pt.err.image');
+    if (c === 'full') return t('adm.pt.err.full', { max: (state.partners && state.partners.max) || 12 });
+    return t('adm.failed');
+  }
+
+  function renderPartners() {
+    const data = state.partners;
+    const list = data && Array.isArray(data.partners) ? data.partners : [];
+    const ul = $('#pt-list');
+    $('#pt-empty').hidden = !data || list.length > 0;
+    ul.hidden = list.length === 0;
+
+    // Stand der Veröffentlichung
+    let status = '';
+    if (data) {
+      if (!data.directory) status = list.length ? t('adm.pt.st.local') : '';
+      else if (!data.hasKey) status = data.edited ? t('adm.pt.st.needKey') : '';
+      else if (!data.published) status = t('adm.pt.st.changed');
+      else if (list.length) status = t('adm.pt.st.live');
+    }
+    setText($('#pt-status'), status);
+    $('#pt-publish').hidden = !(data && data.directory && data.hasKey && !data.published);
+    // Verwerfen gibt es nur, wenn dahinter ein veröffentlichter Stand steht, zu dem man zurückkehrt.
+    $('#pt-discard').hidden = !(data && data.edited && !data.published && data.hasPublished);
+    $('#pt-save').disabled = state.ptReading;
+    if (data && document.activeElement !== $('#pt-hours')) $('#pt-hours').value = String(data.popupEveryHours || 24);
+
+    // Formular
+    setText($('#h-pt-form'), t(state.ptEdit ? 'adm.pt.edit' : 'adm.pt.add'));
+    $('#pt-cancel').hidden = !state.ptEdit;
+    showNote($('#pt-form-error'), state.ptError ? explainPartnerError(state.ptError) : '');
+    const preview = $('#pt-preview');
+    preview.hidden = !state.ptImage;
+    if (state.ptImage && preview.src !== state.ptImage) preview.src = state.ptImage;
+    $('#pt-image-clear').hidden = !state.ptImage;
+
+    const sig = JSON.stringify([list.map((p) => [p.id, p.name, p.text, p.url, p.image.length, p.places, p.active]), state.lang]);
+    if (sigs.get('partners') === sig) return;
+    sigs.set('partners', sig);
+    ul.replaceChildren();
+    for (const p of list) {
+      const title = el('div', { class: 'server-name' }, el('span', { text: p.name }));
+      if (!p.active) title.append(el('span', { class: 'badge badge-plain', text: t('adm.pt.inactive') }));
+      const places = [p.places.tile && t('adm.pt.placeTile'), p.places.banner && t('adm.pt.placeBanner'), p.places.popup && t('adm.pt.placePopup')].filter(Boolean);
+      const meta = [hostOfServer(p.url), places.join(', '), p.text].filter(Boolean).join(' · ');
+      const picture = PT_IMAGE.test(p.image) ? el('img', { class: 'pt-thumb', src: p.image, alt: '' }) : el('span', { class: 'server-icon', 'aria-hidden': 'true' }, icon('megaphone'));
+      ul.append(
+        el(
+          'li',
+          {},
+          picture,
+          el('div', { class: 'server-text' }, title, el('div', { class: 'server-meta', text: meta })),
+          el(
+            'div',
+            { class: 'server-actions' },
+            el('button', { class: 'btn btn-sm', type: 'button', dataset: { ptEdit: p.id } }, icon('settings', 'icon-sm'), el('span', { text: t('adm.pt.editBtn') })),
+            el('button', { class: 'btn btn-sm btn-ghost', type: 'button', dataset: { ptRemove: p.id } }, icon('trash', 'icon-sm'), el('span', { text: t('adm.pt.remove') })),
+          ),
+        ),
+      );
+    }
+  }
+
+  function resetPartnerForm() {
+    state.ptToken++;
+    state.ptReading = false;
+    $('#pt-form').reset();
+    state.ptEdit = null;
+    state.ptImage = '';
+    state.ptError = null;
+    renderPartners();
+  }
+
+  function editPartner(id) {
+    const p = state.partners && state.partners.partners.find((x) => x.id === id);
+    if (!p) return;
+    state.ptToken++;
+    state.ptReading = false;
+    state.ptEdit = p.id;
+    state.ptImage = p.image || '';
+    state.ptError = null;
+    $('#pt-name').value = p.name;
+    $('#pt-text').value = p.text || '';
+    $('#pt-url').value = p.url;
+    $('#pt-image').value = '';
+    $('#pt-place-tile').checked = Boolean(p.places.tile);
+    $('#pt-place-banner').checked = Boolean(p.places.banner);
+    $('#pt-place-popup').checked = Boolean(p.places.popup);
+    $('#pt-active').checked = Boolean(p.active);
+    renderPartners();
+    $('#h-pt-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('#pt-name').focus({ preventScroll: true });
+  }
+
+  // Bild einlesen und – wenn nötig – so weit verkleinern, dass es in die Liste passt.
+  function readPartnerImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('bad-image'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('bad-image'));
+      reader.onload = () => {
+        const original = String(reader.result || '');
+        const img = new Image();
+        img.onerror = () => reject(new Error('bad-image'));
+        img.onload = () => {
+          const fits = original.length <= PT_MAX_IMAGE && img.naturalWidth <= 800 && img.naturalHeight <= 800 && PT_IMAGE.test(original);
+          if (fits) return resolve(original);
+          for (const [side, quality] of [[640, 0.86], [640, 0.72], [480, 0.7], [360, 0.62], [240, 0.55]]) {
+            const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL('image/webp', quality);
+            if (out.length <= PT_MAX_IMAGE && PT_IMAGE.test(out)) return resolve(out);
+          }
+          return reject(new Error('bad-image'));
+        };
+        img.src = original;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function savePartner() {
+    if (state.ptReading) return undefined;
+    const partner = {
+      id: state.ptEdit || undefined,
+      name: $('#pt-name').value.trim(),
+      text: $('#pt-text').value.trim(),
+      url: $('#pt-url').value.trim(),
+      image: state.ptImage,
+      places: { tile: $('#pt-place-tile').checked, banner: $('#pt-place-banner').checked, popup: $('#pt-place-popup').checked },
+      active: $('#pt-active').checked,
+    };
+    const fail = (code, field) => {
+      state.ptError = code;
+      renderPartners();
+      if (field) $(field).focus();
+    };
+    if (!partner.name) return fail('bad-name', '#pt-name');
+    if (!/^https:\/\/[^\s/]+\.[^\s]+/i.test(partner.url)) return fail('bad-url', '#pt-url');
+    try {
+      state.partners = await adminCall('partners.save', partner);
+    } catch (err) {
+      if (err instanceof LockedError) return undefined;
+      const code = errText(err);
+      return fail(code, code === 'bad-url' ? '#pt-url' : code === 'bad-name' ? '#pt-name' : null);
+    }
+    toast(t('adm.pt.saved'));
+    resetPartnerForm();
+    return undefined;
+  }
+
+  async function removePartner(id) {
+    const p = state.partners && state.partners.partners.find((x) => x.id === id);
+    if (!p) return;
+    const confirmed = await confirmDialog({ title: t('adm.pt.removeTitle', { name: p.name }), text: t('adm.pt.removeText'), okLabel: t('adm.pt.remove') });
+    if (!confirmed || shownView !== 'panel') return;
+    try {
+      state.partners = await adminCall('partners.remove', id);
+      if (state.ptEdit === id) resetPartnerForm();
+      toast(t('adm.pt.removed'));
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      toast(t('adm.failed'), true);
+    }
+    renderPartners();
+  }
+
+  async function publishPartners() {
+    let res;
+    try {
+      res = await adminCall('partners.publish');
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      res = { ok: false, error: errText(err) };
+    }
+    if (res && res.ok) {
+      toast(t('adm.pt.published'));
+      await loadPartners();
+      return;
+    }
+    toast(t('adm.pt.err.publish', { detail: explainShareError(res && res.error) }), true);
+  }
+
+  async function discardPartners() {
+    const confirmed = await confirmDialog({ title: t('adm.pt.discardTitle'), text: t('adm.pt.discardText'), okLabel: t('adm.pt.discard') });
+    if (!confirmed || shownView !== 'panel') return;
+    try {
+      await adminCall('partners.discard');
+      toast(t('adm.pt.discarded'));
+    } catch (err) {
+      if (err instanceof LockedError) return;
+    }
+    resetPartnerForm();
+    await loadPartners();
+  }
+
+  async function savePartnerOptions() {
+    try {
+      state.partners = await adminCall('partners.options', { popupEveryHours: Number($('#pt-hours').value) });
+      toast(t('adm.pt.hoursSaved'));
+    } catch (err) {
+      if (err instanceof LockedError) return;
+      toast(t('adm.failed'), true);
+    }
+    $('#pt-hours').blur();
+    renderPartners();
   }
 
   // ---- Befehl aus der Anleitung kopieren
@@ -1874,6 +2234,61 @@
       event.preventDefault();
       addServer();
     });
+    // Partner
+    $('#pt-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      savePartner();
+    });
+    $('#pt-cancel').addEventListener('click', resetPartnerForm);
+    $('#pt-image').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const token = ++state.ptToken;
+      state.ptReading = true;
+      renderPartners();
+      let image = '';
+      let failed = false;
+      try {
+        image = await readPartnerImage(file);
+      } catch {
+        failed = true;
+      }
+      if (token !== state.ptToken) return; // inzwischen ein anderes Formular: Ergebnis gehört nicht hierher
+      state.ptReading = false;
+      if (failed) {
+        state.ptError = 'bad-image';
+        event.target.value = '';
+      } else {
+        state.ptImage = image;
+        state.ptError = null;
+      }
+      renderPartners();
+    });
+    $('#pt-image-clear').addEventListener('click', () => {
+      state.ptImage = '';
+      $('#pt-image').value = '';
+      renderPartners();
+    });
+    $('#pt-list').addEventListener('click', (event) => {
+      const edit = event.target.closest('[data-pt-edit]');
+      const remove = event.target.closest('[data-pt-remove]');
+      if (edit) editPartner(edit.dataset.ptEdit);
+      else if (remove) removePartner(remove.dataset.ptRemove);
+    });
+    $('#pt-publish').addEventListener('click', publishPartners);
+    $('#pt-discard').addEventListener('click', discardPartners);
+    $('#pt-options').addEventListener('submit', (event) => {
+      event.preventDefault();
+      savePartnerOptions();
+    });
+    for (const id of ['#pt-name', '#pt-url']) {
+      $(id).addEventListener('input', () => {
+        if (!state.ptError) return;
+        state.ptError = null;
+        renderPartners();
+      });
+    }
+
     $('#share-key-form').addEventListener('submit', (event) => {
       event.preventDefault();
       saveShareKey();

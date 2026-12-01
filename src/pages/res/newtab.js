@@ -91,6 +91,7 @@ const state = {
   shortcuts: [],
   stats: { trackersBlocked: 0, since: 0, private: false },
   vpn: { state: 'off' },
+  partners: [],
   vpnBusy: false,
   adding: false,
 };
@@ -175,6 +176,7 @@ function applyLanguage() {
   document.title = t('page.newtab');
   renderEngine();
   renderShortcuts();
+  renderPartners();
   renderStatus();
 }
 
@@ -572,6 +574,107 @@ async function refreshStats() {
   }
 }
 
+// ---------------------------------------------------------------- Partner von Cubiq
+
+const MAX_PARTNER_TILES = 3;
+const partnerList = $('#partner-list');
+// Gibt es mehr Partner als Plätze, beginnt jede neue Seite bei einem anderen – so kommt jeder einmal dran.
+const partnerOffset = Math.floor(Math.random() * 1000);
+
+function renderPartners() {
+  const all = (Array.isArray(state.partners) ? state.partners : []).filter((p) => p && p.id && p.name);
+  $('#partners').hidden = all.length === 0;
+  const start = all.length > MAX_PARTNER_TILES ? partnerOffset % all.length : 0;
+  const shown = all.slice(start).concat(all.slice(0, start)).slice(0, MAX_PARTNER_TILES);
+  partnerList.replaceChildren(
+    ...shown.map((p) => {
+      const li = el('li', 'nt-partner');
+      const open = el('button', 'nt-partner-open');
+      open.type = 'button';
+      open.dataset.id = p.id;
+      open.title = t('pt.openTitle', { name: p.name, host: p.host || '' });
+      // Bilder sind in die Liste eingebettet (data:image/…) – es wird nichts von fremden Servern nachgeladen.
+      if (typeof p.image === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(p.image)) {
+        const img = el('img', 'nt-partner-img');
+        img.src = p.image;
+        img.alt = '';
+        open.append(img);
+      } else {
+        const box = el('span', 'nt-partner-img nt-partner-letter', (p.name.trim()[0] || '?').toUpperCase());
+        open.append(box);
+      }
+      const body = el('span', 'nt-partner-body');
+      body.append(el('strong', 'nt-partner-name', p.name));
+      if (p.text) body.append(el('span', 'nt-partner-text', p.text));
+      if (p.host) body.append(el('span', 'nt-partner-host', p.host));
+      open.append(body);
+      li.append(open);
+      return li;
+    }),
+  );
+}
+
+partnerList.addEventListener('click', (e) => {
+  const open = e.target.closest('.nt-partner-open');
+  if (open) call('partners.open', open.dataset.id, e.ctrlKey || e.metaKey).catch(() => {});
+});
+partnerList.addEventListener('auxclick', (e) => {
+  const open = e.target.closest('.nt-partner-open');
+  if (e.button !== 1 || !open) return;
+  e.preventDefault();
+  call('partners.open', open.dataset.id, true).catch(() => {});
+});
+
+// ---- Einblendung: eine Karte in der Ecke der Startseite. Sie nimmt niemandem das Tippen weg (kein Fokus, keine
+// Überlagerung) und gilt erst als gezeigt, wenn sie eine Weile wirklich zu sehen war.
+
+const popupEl = $('#partner-popup');
+let popupPartner = null;
+
+function closePartnerPopup() {
+  popupEl.hidden = true;
+  popupPartner = null;
+}
+
+async function offerPartnerPopup() {
+  if (popupPartner || document.hidden) return;
+  let p = null;
+  try {
+    p = await call('partners.popup');
+  } catch {
+    return;
+  }
+  if (!p || !p.id || !p.name || document.hidden || popupPartner) return;
+  popupPartner = p;
+  const img = $('#partner-popup-img');
+  const hasImage = typeof p.image === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(p.image);
+  img.hidden = !hasImage;
+  if (hasImage) img.src = p.image;
+  $('#partner-popup-name').textContent = p.name;
+  $('#partner-popup-text').textContent = p.text || '';
+  $('#partner-popup-text').hidden = !p.text;
+  $('#partner-popup-host').textContent = p.host || '';
+  $('#partner-popup-host').hidden = !p.host;
+  popupEl.hidden = false;
+  // Erst nach anderthalb sichtbaren Sekunden zählt sie als gezeigt.
+  setTimeout(() => {
+    if (popupPartner === p && !document.hidden) call('partners.shown', p.id).catch(() => {});
+  }, 1500);
+}
+
+$('#partner-popup-close').addEventListener('click', closePartnerPopup);
+$('#partner-popup-later').addEventListener('click', closePartnerPopup);
+$('#partner-popup-open').addEventListener('click', (e) => {
+  if (!popupPartner) return;
+  const id = popupPartner.id;
+  call('partners.shown', id).catch(() => {});
+  closePartnerPopup();
+  call('partners.open', id, e.ctrlKey || e.metaKey).catch(() => {});
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && popupPartner) closePartnerPopup();
+});
+
 // ---------------------------------------------------------------- Links unten
 
 $('.nt-footer').addEventListener('click', (e) => {
@@ -605,18 +708,26 @@ function listen() {
     state.vpn = status;
     renderVpn();
   });
+  window.cubiq.on('partners', (list) => {
+    state.partners = Array.isArray(list) ? list : [];
+    renderPartners();
+    // Die Liste ist gerade erst angekommen (z. B. beim allerersten Start): Vielleicht ist jetzt eine Einblendung dran.
+    setTimeout(offerPartnerPopup, 600);
+  });
 }
 
 // ---------------------------------------------------------------- Start
 
 async function init() {
   listen();
-  const [settings, shortcuts, stats, vpn] = await Promise.allSettled([
+  const [settings, shortcuts, stats, vpn, partners] = await Promise.allSettled([
     call('settings.get'),
     call('shortcuts.list'),
     call('stats.get'),
     call('vpn.status'),
+    call('partners.tiles'),
   ]);
+  if (partners.status === 'fulfilled' && Array.isArray(partners.value)) state.partners = partners.value;
   if (settings.status === 'fulfilled' && settings.value) state.settings = settings.value;
   if (shortcuts.status === 'fulfilled' && Array.isArray(shortcuts.value)) state.shortcuts = shortcuts.value;
   if (stats.status === 'fulfilled' && stats.value) state.stats = stats.value;
@@ -627,6 +738,8 @@ async function init() {
   } finally {
     document.documentElement.classList.add('ready');
   }
+  // Kurz nach dem Öffnen der Startseite – wenn die Seite dann noch zu sehen ist.
+  setTimeout(offerPartnerPopup, 1200);
   document.addEventListener('visibilitychange', refreshStats);
   window.addEventListener('focus', refreshStats);
   setInterval(refreshStats, STATS_INTERVAL);

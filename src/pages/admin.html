@@ -91,6 +91,7 @@
       <nav class="set-nav" id="nav" data-i18n-aria="adm.nav.label" aria-label="Abschnitte">
         <a href="#vpn" data-nav="vpn"><svg class="icon"><use href="#i-server"/></svg><span data-i18n="adm.nav.vpn">VPN-Server</span></a>
         <a href="#addons" data-nav="addons"><svg class="icon"><use href="#i-blocks"/></svg><span data-i18n="adm.nav.addons">Add-ons</span><span class="adm-count" id="nav-review" aria-hidden="true" hidden></span></a>
+        <a href="#partners" data-nav="partners"><svg class="icon"><use href="#i-megaphone"/></svg><span data-i18n="adm.nav.partners">Partner</span></a>
         <a href="#access" data-nav="access"><svg class="icon"><use href="#i-lock"/></svg><span data-i18n="adm.nav.access">Zugang</span></a>
       </nav>
     </aside>
@@ -243,6 +244,73 @@
           <p data-i18n="adm.addons.limits"></p>
           <p><span data-i18n="adm.addons.dev"></span> <code class="mono adm-path">docs/ADDONS.md</code></p>
         </div>
+      </section>
+
+      <!-- ============================================================ Partner -->
+      <section class="set-section" id="partners" aria-labelledby="h-partners">
+        <h2 class="set-title" id="h-partners" tabindex="-1"><svg class="icon"><use href="#i-megaphone"/></svg><span data-i18n="adm.nav.partners">Partner</span></h2>
+        <p class="set-lead" data-i18n="adm.pt.lead"></p>
+
+        <h3 class="set-subtitle adm-subtitle-first" id="h-pt-list" data-i18n="adm.pt.list">Deine Partner</h3>
+        <div class="card set-card">
+          <p class="row-note" id="pt-status" role="status"></p>
+          <ul class="server-list" id="pt-list" aria-labelledby="h-pt-list" tabindex="-1" hidden></ul>
+          <p class="set-empty" id="pt-empty" data-i18n="adm.pt.empty" hidden></p>
+        </div>
+        <div class="adm-below">
+          <button class="btn btn-primary btn-sm" id="pt-publish" type="button" hidden><svg class="icon icon-sm"><use href="#i-megaphone"/></svg><span data-i18n="adm.pt.publish">Für alle veröffentlichen</span></button>
+          <button class="btn btn-ghost btn-sm" id="pt-discard" type="button" hidden><span data-i18n="adm.pt.discard">Änderungen verwerfen</span></button>
+        </div>
+
+        <h3 class="set-subtitle" id="h-pt-form" data-i18n="adm.pt.add">Partner hinzufügen</h3>
+        <form class="card set-card set-form" id="pt-form" novalidate aria-labelledby="h-pt-form">
+          <div class="field">
+            <label for="pt-name" data-i18n="adm.pt.name">Name</label>
+            <input class="input" id="pt-name" type="text" maxlength="40" autocomplete="off" data-i18n-placeholder="adm.pt.namePlaceholder">
+          </div>
+          <div class="field">
+            <label for="pt-text"><span data-i18n="adm.pt.text">Text</span> <span class="muted" data-i18n="adm.optional">(optional)</span></label>
+            <input class="input" id="pt-text" type="text" maxlength="140" autocomplete="off" data-i18n-placeholder="adm.pt.textPlaceholder">
+          </div>
+          <div class="field">
+            <label for="pt-url" data-i18n="adm.pt.url">Adresse</label>
+            <input class="input mono" id="pt-url" type="text" maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://partner.example" aria-describedby="d-pt-url pt-form-error">
+            <p class="field-hint" id="d-pt-url" data-i18n="adm.pt.urlHint"></p>
+          </div>
+          <div class="field">
+            <label for="pt-image"><span data-i18n="adm.pt.image">Bild</span> <span class="muted" data-i18n="adm.optional">(optional)</span></label>
+            <div class="pt-image-line">
+              <img class="pt-preview" id="pt-preview" alt="" hidden>
+              <input class="input" id="pt-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="d-pt-image">
+              <button class="btn btn-ghost btn-sm" id="pt-image-clear" type="button" hidden><span data-i18n="adm.pt.imageClear">Bild entfernen</span></button>
+            </div>
+            <p class="field-hint" id="d-pt-image" data-i18n="adm.pt.imageHint"></p>
+          </div>
+          <fieldset class="field pt-places">
+            <legend data-i18n="adm.pt.places">Wo soll der Partner erscheinen?</legend>
+            <label class="pt-check"><input type="checkbox" id="pt-place-tile" checked><span><b data-i18n="adm.pt.tile">Kachel auf der Startseite</b><small data-i18n="adm.pt.tileHint"></small></span></label>
+            <label class="pt-check"><input type="checkbox" id="pt-place-banner"><span><b data-i18n="adm.pt.banner">Leiste unter der Adressleiste</b><small data-i18n="adm.pt.bannerHint"></small></span></label>
+            <label class="pt-check"><input type="checkbox" id="pt-place-popup"><span><b data-i18n="adm.pt.popup">Einblendung (Popup)</b><small data-i18n="adm.pt.popupHint"></small></span></label>
+          </fieldset>
+          <label class="pt-check"><input type="checkbox" id="pt-active" checked><span><b data-i18n="adm.pt.active">Aktiv</b><small data-i18n="adm.pt.activeHint"></small></span></label>
+          <p class="row-note error" id="pt-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="pt-save" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg><span id="pt-save-label" data-i18n="adm.pt.save">Partner speichern</span></button>
+            <button class="btn btn-ghost" id="pt-cancel" type="button" hidden><span data-i18n="adm.cancel">Abbrechen</span></button>
+          </div>
+        </form>
+
+        <h3 class="set-subtitle" data-i18n="adm.pt.options">Einblendung</h3>
+        <form class="card set-card set-form" id="pt-options" novalidate>
+          <div class="field">
+            <label for="pt-hours" data-i18n="adm.pt.hours">Popup höchstens alle … Stunden</label>
+            <input class="input pt-hours" id="pt-hours" type="number" min="1" max="720" step="1" value="24" aria-describedby="d-pt-hours">
+            <p class="field-hint" id="d-pt-hours" data-i18n="adm.pt.hoursHint"></p>
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit"><span data-i18n="adm.pt.hoursSave">Übernehmen</span></button>
+          </div>
+        </form>
       </section>
 
       <!-- ============================================================ Zugang -->

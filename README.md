@@ -64,8 +64,9 @@ Das Schild-Symbol in der Adressleiste. Cubiq Shield
   dann, wenn sie vom eigenen Server der Seite kommt (Pfad-Regeln), und beachtet die Ausnahmen der Listen, damit Seiten
   nicht kaputtgehen;
 - **entfernt Werbung auf YouTube**: Die Listen bringen kleine Skripte mit, die die Werbedaten aus den Antworten von
-  YouTube herausnehmen, bevor der Player sie sieht. Weil YouTube das laufend ändert, werden die Listen **täglich**
-  aufgefrischt;
+  YouTube herausnehmen, bevor der Player sie sieht – sonst wartet der Player auf Werbung, die nie kommt, und das
+  Video startet erst nach Sekunden. Weil YouTube das laufend ändert, kommen die Listen **direkt von ihren
+  Herausgebern** (EasyList, uBlock Origin) und werden **alle acht Stunden** aufgefrischt;
 - **blendet Werbeflächen aus** – schon beim Aufbau der Seite, ohne Aufblitzen, passend zu dem, was auf der Seite
   wirklich vorkommt;
 - ersetzt geblockte Zähl-Skripte, auf die sich Seiten verlassen, durch **harmlose Platzhalter**, damit die Seite
@@ -79,7 +80,9 @@ Das Schild-Symbol in der Adressleiste. Cubiq Shield
 - sendet **Global Privacy Control** (und „Do Not Track“) mit jeder Anfrage.
 
 Funktioniert eine Seite nicht richtig, lässt sich Shield über das Schild-Symbol für genau diese Seite ausschalten.
-Jeder Punkt hat in den Einstellungen einen eigenen Schalter.
+In den Einstellungen gibt es dafür Schalter: einen für Shield insgesamt, einen für die großen Filterlisten (Engine,
+YouTube-Skripte, Ausblenden und Platzhalter gehören zusammen) und je einen für Cookies, HTTPS-Only und
+Global Privacy Control.
 
 **Schnell bleibt es so:** Die fertige Engine liegt im Profil und ist beim Start in rund 20 ms geladen. Gebaut wird sie
 aus den Listen in einem eigenen Hintergrundprozess, der Browser stockt dabei nicht. Eine Anfrage zu prüfen dauert etwa
@@ -165,7 +168,8 @@ Das Skript
      dort an (keine offenen Ports);
    - **eigene Domain oder sslip.io-Adresse:** Caddy holt und erneuert ein Let's-Encrypt-Zertifikat (Ports 80/443);
    - **vorhandener Webserver:** Sind 80/443 schon belegt, lauscht der VPN-Server nur auf `127.0.0.1:8090`, und dein
-     Webserver reicht `/tunnel` (WebSocket) und `/health` dorthin durch;
+     Webserver reicht `/tunnel` (WebSocket), `/health` sowie – für „VPN für alle“ und die Partner – `/servers`, `/enroll`, `/admin` und `/partners`
+     dorthin durch und setzt die Adresse des Browsers als `X-Real-IP`;
 4. gibt die Ports 80 und 443 frei, wenn die Firewall `ufw` aktiv ist und Caddy sie braucht – ist keine Firewall
    aktiv, bietet es bei der ersten Einrichtung an, sie einzuschalten (SSH bleibt erreichbar);
 5. baut und startet den Server im Container (ohne Root-Rechte, nur lesbares Dateisystem) und prüft, ob er von außen
@@ -235,9 +239,12 @@ Server gibt. Damit nicht jeder Nutzer Adresse und Schlüssel eintippen muss, gib
    Verwaltungsschlüssel eintragen, dann Adresse des Servers eingeben und „Für alle freigeben“. Der Server muss selbst
    mit `cubiq-vpn public on` geöffnet sein. Freigaben lassen sich dort auch wieder beenden.
 
-Grenzen im offenen Betrieb (in `/opt/cubiq/cubiq-vpn.env` änderbar): höchstens 5 neue Geräte je IP-Adresse und Tag
-(`ENROLL_PER_IP`), 5000 Geräte insgesamt (`MAX_DEVICES`), 3 gleichzeitige Verbindungen je Gerät, 1000 Tunnel
-(`MAX_TUNNELS`); Geräteschlüssel, die 90 Tage nicht benutzt wurden, verfallen. Mail-Ports bleiben gesperrt.
+Grenzen im offenen Betrieb (in `/opt/cubiq/cubiq-vpn.env` änderbar, danach `sudo cubiq-vpn restart`): höchstens
+5 neue Geräte je Anschluss und Tag (`ENROLL_PER_IP`; bei IPv6 zählt das ganze /64-Netz), 5000 Geräte insgesamt
+(`MAX_DEVICES`), 3 gleichzeitige Verbindungen je Gerät (`MAX_CLIENTS_PER_DEVICE`), 30 Tunnel je Anschluss
+(`MAX_TUNNELS_PER_IP`), 1000 Geräte-Tunnel insgesamt (`MAX_TUNNELS`). Geräteschlüssel verfallen nach 90 Tagen ohne
+Benutzung (`DEVICE_IDLE_DAYS`), nie benutzte schon nach zwei Tagen. Wer einen eigenen Zugangsschlüssel hat, kommt
+auch dann hinein, wenn der Server voll ist. Mail-Ports bleiben gesperrt.
 
 **Wichtig:** Über einen geöffneten Server surfen fremde Leute mit **der IP-Adresse deines Servers**. Für das, was
 darüber läuft, spricht der Anbieter des Servers dich an. Der Server protokolliert weiterhin keine Ziele. Wer das nicht
@@ -261,11 +268,35 @@ Wartezeit.
 Nur der Admin kann
 
 - **VPN-Server** eintragen und entfernen,
-- hochgeladene **Add-ons** freigeben oder ablehnen, Add-ons direkt installieren und entfernen.
+- hochgeladene **Add-ons** freigeben oder ablehnen, Add-ons direkt installieren und entfernen,
+- **Partner** festlegen und für alle Nutzer veröffentlichen.
 
 Das Passwort lässt sich nicht wiederherstellen. Der Schutz gilt innerhalb des Browsers: Wer die Dateien im
 Benutzerordner der App von Hand ändern kann, kommt daran vorbei. Die Adresse selbst ist kein Geheimnis (sie steht in
 diesem Quelltext) – geschützt ist der Bereich durch das Passwort.
+
+## Partner
+
+Im Admin-Bereich (`cubiq://admin` → **Partner**) legst du Partner fest, auf die der Browser hinweist. Je Partner: Name,
+kurzer Text, Adresse (nur `https://`), optional ein Bild, und wo er erscheinen soll:
+
+- **Kachel auf der Startseite** – dauerhaft, bis zu drei Partner gleichzeitig (bei mehr wechseln sie durch);
+- **Leiste unter der Adressleiste** – höchstens einmal am Tag, erscheint nur auf der Startseite (nie mitten auf einer
+  Webseite) und bleibt, bis man sie schließt;
+- **Einblendung (Popup)** – eine Karte in der Ecke der Startseite, nach dem Start oder auf einem neuen Tab, höchstens
+  so oft, wie du einstellst (Vorgabe: einmal in 24 Stunden – egal, wie viele Partner es gibt). Sie nimmt niemandem
+  das Tippen weg und zählt erst als gezeigt, wenn sie wirklich zu sehen war.
+
+Die Hinweise zeigt **der Browser selbst** (Startseite und Bedienoberfläche), nicht eine Webseite. Cubiq Shield filtert
+Webseiten und lässt sie deshalb unberührt. Sie sind immer als **„Anzeige“** gekennzeichnet, lassen sich schließen und
+erscheinen nicht in privaten Fenstern (dort nur die Kacheln). Bilder werden in die Liste eingebettet – beim Anzeigen
+wird nichts von fremden Servern geladen, und es wird **nicht gezählt oder gemeldet**, wer was sieht oder anklickt.
+
+**Für alle Nutzer:** Was du einträgst, gilt zuerst nur in deinem Browser (so siehst du sofort, wie es aussieht). Mit
+**„Für alle veröffentlichen“** geht die Liste an das Server-Verzeichnis (dasselbe wie bei „VPN für alle Nutzer“, mit
+dem Verwaltungsschlüssel); jeder Cubiq Browser holt sie beim Start und alle drei Stunden ab. Höchstens zwölf Partner,
+Bilder höchstens 2048 × 2048 Punkte und rund 110 KB (das Formular verkleinert von selbst). Nach dem Veröffentlichen
+gilt in deinem Browser wieder der veröffentlichte Stand – auch wenn du ihn später von einem anderen Gerät aus änderst.
 
 ## Add-ons
 
@@ -383,12 +414,17 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
 - **Suchvorschläge:** Was du in die Adressleiste tippst, geht an die gewählte Suchmaschine. Abschaltbar unter
   Einstellungen → Suche; dann kommen Vorschläge nur aus Verlauf und Lesezeichen.
 - **Filterlisten:** solange sie eingeschaltet sind (Vorgabe: an) – kurz nach dem Start, wenn die Listen fehlen oder
-  älter als einen Tag (Engine) bzw. drei Tage (Rechner-Liste) sind, sowie auf Knopfdruck. Geladen wird von
-  `raw.githubusercontent.com` und `easylist.to`. Abschaltbar unter Einstellungen → Cubiq Shield.
-- **VPN-Verzeichnis:** beim Start und alle drei Stunden ein Abruf der Server-Liste von der eingebauten
-  Verzeichnis-Adresse (`cubiq.vpnDirectory`, siehe „VPN für alle Nutzer“). Übertragen wird nichts außer der Anfrage
+  älter als acht Stunden (Engine) bzw. drei Tage (Rechner-Liste) sind, sowie auf Knopfdruck. Geladen wird direkt von
+  den Herausgebern: `easylist.to`, `ublockorigin.github.io` (Ausweich-Adressen `ublockorigin.pages.dev` und
+  `cdn.jsdelivr.net`), `secure.fanboy.co.nz`, `pgl.yoyo.org`, dazu die Skripte der Listen von `cdn.ghostery.com` und
+  die Rechner-Liste von `raw.githubusercontent.com`. Abschaltbar unter Einstellungen → Cubiq Shield.
+- **VPN-Verzeichnis:** beim Start, alle drei Stunden und beim Öffnen des VPN-Menüs (höchstens einmal pro Minute) ein
+  Abruf der Server-Liste von der eingebauten Verzeichnis-Adresse (`cubiq.vpnDirectory`, siehe „VPN für alle Nutzer“).
+  Ist das VPN eingeschaltet, geht dieser Abruf durch den Tunnel. Übertragen wird nichts außer der Anfrage
   selbst; der Betreiber des Verzeichnisses sieht dabei wie jeder Webserver die IP-Adresse. Beim ersten Verbinden mit
   einem freigegebenen Server meldet sich der Browser dort an und bekommt einen zufälligen Geräteschlüssel.
+- **Partner:** zusammen mit dem VPN-Verzeichnis ein Abruf der Partner-Liste (`/partners`) – nur, wenn sich etwas
+  geändert hat, wird sie übertragen. Sonst entsteht durch die Partner-Hinweise kein Netzverkehr, bis du einen anklickst.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
 - **Übersetzen:** nur auf Klick – die Seite wird dann über `translate.google.com` geladen (die Adresse der Seite geht
   an Google).

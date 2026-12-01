@@ -7,7 +7,7 @@ const { FiltersEngine } = require('@ghostery/adblocker');
 process.parentPort.on('message', (event) => {
   try {
     const { texts, resources } = event.data;
-    const engine = FiltersEngine.parse(texts.join('\n'), { enableCompression: true, loadCosmeticFilters: true, loadNetworkFilters: true });
+    const engine = FiltersEngine.parse(texts.join('\n'), { enableCompression: true, loadCosmeticFilters: true, loadNetworkFilters: true, loadPreprocessors: true });
     if (resources) {
       try {
         engine.updateResources(resources, String(resources.length));

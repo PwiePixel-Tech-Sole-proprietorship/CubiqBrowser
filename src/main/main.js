@@ -33,6 +33,7 @@ function start() {
   const ipc = require('./ipc');
   const admin = require('./admin');
   const adengine = require('./adengine');
+  const partners = require('./partners');
   const passwords = require('./passwords');
   const addons = require('./addons');
   const win = require('./window');
@@ -97,6 +98,7 @@ function start() {
     data.init();
     admin.init();
     passwords.init();
+    partners.init();
     downloads.init();
     shield.loadList();
     adengine.init();
@@ -159,6 +161,7 @@ function start() {
     data.events.on('shortcuts', () => toInternalPages('shortcuts', data.listShortcuts()));
     admin.events.on('change', (state) => toInternalPages('admin', state));
     adengine.events.on('updated', (status) => toInternalPages('shield-engine', status));
+    partners.events.on('change', () => toInternalPages('partners', partners.tiles()));
     passwords.events.on('change', (list) => toInternalPages('passwords', list));
     // Tresor gesperrt/entsperrt oder Einträge geändert: Seiten und Schlüssel-Symbol nachziehen.
     passwords.events.on('state', (state) => {
@@ -230,16 +233,37 @@ function start() {
     pendingUrls = [];
 
     // Filterliste des Werbeblockers aktuell halten (kurz nach dem Start, danach alle sechs Stunden prüfen).
+    let engineRetry = 0;
     const refreshList = () => {
       const s = data.getSettings();
       shield.autoUpdate(sessions.mainSession());
-      if (s.shield && s.filterListEnabled) adengine.autoUpdate((url) => sessions.fetchText(url, { timeout: 45000 }));
+      if (!s.shield || !s.filterListEnabled) return;
+      adengine.autoUpdate((url) => sessions.fetchText(url, { timeout: 45000 })).then((result) => {
+        // Kein Netz beim Start, VPN noch nicht verbunden …: nicht bis zum nächsten Takt warten, sondern bald noch
+        // einmal versuchen (nach 1, 2, 4, 8, 16 Minuten – danach wieder im normalen Takt).
+        if (result !== 'failed') engineRetry = 0;
+        else if (engineRetry < 5) setTimeout(refreshList, 60000 * 2 ** engineRetry++).unref();
+      });
     };
     setTimeout(refreshList, 4000);
-    setInterval(refreshList, 6 * 3600 * 1000).unref();
+    setInterval(refreshList, 2 * 3600 * 1000).unref(); // nachsehen alle zwei Stunden; geladen wird nur, was fällig ist
 
     // VPN für alle: Server-Verzeichnis abfragen – nebenher, der Browser wartet nicht darauf.
-    const syncVpn = () => ipc.vpnSyncDirectory().catch(() => {});
+    // Die Partner-Liste: klappt der Abruf nicht (noch kein Netz, Tunnel noch nicht da), bald noch einmal versuchen.
+    let partnerRetry = 0;
+    const syncPartners = () => {
+      partners.sync().then(
+        (res) => {
+          if (res.ok || res.error === 'no-directory') partnerRetry = 0;
+          else if (partnerRetry < 5) setTimeout(syncPartners, 60000 * 2 ** partnerRetry++).unref();
+        },
+        () => {},
+      );
+    };
+    const syncVpn = () => {
+      ipc.vpnSyncDirectory().catch(() => {});
+      syncPartners();
+    };
     setTimeout(syncVpn, 2500);
     setInterval(syncVpn, 3 * 3600 * 1000).unref();
     data.events.on('settings', (key, value) => {

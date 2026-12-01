@@ -12,6 +12,7 @@
 // Öffentlicher Betrieb (PUBLIC_ACCESS=1): Jeder Cubiq Browser darf sich selbst anmelden (POST /enroll) und bekommt
 // einen eigenen Geräteschlüssel. Das Server-Verzeichnis (GET /servers) nennt den Browsern die Server, die für alle
 // gedacht sind; gepflegt wird es mit dem Verwaltungsschlüssel (POST/DELETE /servers) aus dem Admin-Bereich des Browsers.
+// Ebenso die Partner (GET /partners für alle Browser, PUT /partners mit dem Verwaltungsschlüssel).
 
 import http from 'node:http';
 import net from 'node:net';
@@ -21,7 +22,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -40,11 +41,14 @@ const PUBLIC_URL = String(process.env.PUBLIC_URL || '').trim(); // eigene Adress
 const MAX_DEVICES = Number(process.env.MAX_DEVICES || 5000);
 const ENROLL_PER_IP = Number(process.env.ENROLL_PER_IP || 5); // neue Geräte je IP-Adresse und Tag
 const MAX_CLIENTS_PER_DEVICE = Number(process.env.MAX_CLIENTS_PER_DEVICE || 3);
-const MAX_TUNNELS = Number(process.env.MAX_TUNNELS || 1000);
+const MAX_TUNNELS = Number(process.env.MAX_TUNNELS || 1000); // gleichzeitige Tunnel aller Geräte (private Schlüssel zählen nicht mit)
+const MAX_TUNNELS_PER_IP = Number(process.env.MAX_TUNNELS_PER_IP || 30); // Geräte-Tunnel je Anschluss
+const UNUSED_DEVICE_DAYS = 2; // angemeldet, aber nie verbunden: verfällt schnell
 const DEVICE_IDLE_DAYS = Number(process.env.DEVICE_IDLE_DAYS || 90); // unbenutzte Geräteschlüssel verfallen
 const DEVICES_FILE = path.join(DATA_DIR, 'devices.json');
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
 const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
+const PARTNERS_FILE = path.join(DATA_DIR, 'partners.json');
 const HIGH_WATER = 4 * 1024 * 1024;
 const CONNECT_TIMEOUT = 20000;
 // Kopfzeilen mit der Browser-Adresse (X-Real-IP, CF-Connecting-IP) gelten nur, wenn die Anfrage von einem Proxy im
@@ -109,14 +113,14 @@ const today = () => Math.floor(Date.now() / 86400000);
 function loadDevices() {
   devices.clear();
   const list = readJson(DEVICES_FILE, []);
-  if (Array.isArray(list)) for (const d of list) if (d && /^[0-9a-f]{64}$/.test(d.hash)) devices.set(d.hash, { created: d.created || 0, seen: d.seen || 0 });
+  if (Array.isArray(list)) for (const d of list) if (d && /^[0-9a-f]{64}$/.test(d.hash)) devices.set(d.hash, { created: d.created || 0, seen: d.seen || 0, used: d.used !== false });
 }
 
 function saveDevices() {
   if (!devicesDirty) return;
-  devicesDirty = false;
   try {
     writeJson(DEVICES_FILE, [...devices].map(([hash, d]) => ({ hash, ...d })));
+    devicesDirty = false; // erst nach dem Schreiben – schlägt es fehl, wird es beim nächsten Mal wiederholt
   } catch (err) {
     log('Geräteliste ließ sich nicht speichern:', err.message);
   }
@@ -124,8 +128,11 @@ function saveDevices() {
 
 function pruneDevices() {
   const limit = today() - DEVICE_IDLE_DAYS;
+  const unused = today() - UNUSED_DEVICE_DAYS;
   for (const [hash, d] of devices) {
-    if (Math.max(d.seen, d.created) < limit) {
+    // Schlüssel, die lange nicht benutzt wurden – und solche, die geholt, aber nie benutzt wurden (z. B. massenhaft
+    // angelegte), damit sie die Plätze echter Nutzer nicht wochenlang belegen.
+    if (Math.max(d.seen, d.created) < limit || (!d.used && d.created < unused)) {
       devices.delete(hash);
       devicesDirty = true;
     }
@@ -168,6 +175,96 @@ function directory() {
     if (!out.some((o) => o.url === url)) out.push({ name: cleanText(x.name, 60) || new URL(url).hostname, url, location: cleanText(x.location, 60) });
   }
   return out.slice(0, 50);
+}
+
+// ------------------------------------------------------------- Partner (Hinweise auf Partner im Browser)
+
+const IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_IMAGE = 150000; // Zeichen je eingebettetem Bild (rund 110 KB)
+const MAX_SIDE = 2048; // größte Kante in Bildpunkten
+
+// Breite und Höhe aus den Kopfdaten (PNG, GIF, JPEG, WebP), ohne das Bild zu entpacken: Eine kleine Datei kann eine
+// riesige Fläche beschreiben und würde beim Anzeigen jeden Browser lahmlegen.
+function imageSize(dataUrl) {
+  try {
+    const b = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+    if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    if (b.length > 10 && b.toString('latin1', 0, 3) === 'GIF') return [b.readUInt16LE(6), b.readUInt16LE(8)];
+    if (b.length > 30 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+      const kind = b.toString('latin1', 12, 16);
+      if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+      if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+      if (kind === 'VP8L') {
+        const bits = b.readUInt32LE(21);
+        return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
+      }
+      return null;
+    }
+    if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xff) return null;
+        const marker = b[i + 1];
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch {
+    /* unlesbar */
+  }
+  return null;
+}
+
+function cleanImage(value) {
+  if (typeof value !== 'string' || value.length > MAX_IMAGE || !IMAGE.test(value)) return '';
+  const size = imageSize(value);
+  return size && size[0] >= 1 && size[1] >= 1 && size[0] <= MAX_SIDE && size[1] <= MAX_SIDE ? value : '';
+}
+
+// Nimmt nur, was der Browser auch anzeigt: kurze Texte, eine https-Adresse, ein eingebettetes Bild in fester Größe.
+function cleanPartners(input) {
+  const out = [];
+  for (const x of Array.isArray(input) ? input : []) {
+    if (!x || typeof x !== 'object') continue;
+    let url;
+    try {
+      url = new URL(String(x.url));
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'https:' || url.username || url.password) continue;
+    const name = cleanText(x.name, 40);
+    if (!name) continue;
+    const image = cleanImage(x.image);
+    const places = x.places && typeof x.places === 'object' ? x.places : {};
+    out.push({
+      id: typeof x.id === 'string' && /^[a-z0-9-]{4,40}$/i.test(x.id) ? x.id : crypto.randomBytes(8).toString('hex'),
+      name,
+      text: cleanText(x.text, 140),
+      url: url.toString(),
+      image,
+      places: { tile: places.tile !== false, banner: places.banner === true, popup: places.popup === true },
+      active: x.active !== false,
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+let partnersCache = null; // { version, body, text } – „text“ ist die fertige Antwort, damit sie nicht je Anfrage neu entsteht
+let partnersInFlight = 0; // gerade laufende volle Antworten
+const MAX_PARTNERS_IN_FLIGHT = 40;
+
+function partnersData() {
+  if (partnersCache) return partnersCache;
+  const stored = readJson(PARTNERS_FILE, null);
+  const body = {
+    partners: cleanPartners(stored && stored.partners),
+    popupEveryHours: Math.min(720, Math.max(1, Number(stored && stored.popupEveryHours) || 24)),
+  };
+  const version = sha(JSON.stringify(body)).slice(0, 16);
+  partnersCache = { version, body, text: Buffer.from(JSON.stringify({ version, ...body })) };
+  return partnersCache;
 }
 
 function isAdminKey(key) {
@@ -293,11 +390,18 @@ async function resolveTarget(target) {
 // ------------------------------------------------------------- Tunnel
 
 const activePerToken = new Map();
+const tunnelsPerLine = new Map(); // Anschluss -> offene Geräte-Tunnel
 let totalClients = 0;
+let deviceTunnels = 0;
 
 function handleTunnel(ws, entry, remote) {
   totalClients++;
   activePerToken.set(entry.name, (activePerToken.get(entry.name) || 0) + 1);
+  const line = entry.device ? lineOf(remote) : null;
+  if (line) {
+    deviceTunnels++;
+    tunnelsPerLine.set(line, (tunnelsPerLine.get(line) || 0) + 1);
+  }
   log(`verbunden: ${entry.name} (${remote}), aktiv: ${totalClients}`);
   const streams = new Map();
   const pending = new Set();
@@ -423,6 +527,12 @@ function handleTunnel(ws, entry, remote) {
     pending.clear();
     totalClients--;
     activePerToken.set(entry.name, Math.max(0, (activePerToken.get(entry.name) || 1) - 1));
+    if (line) {
+      deviceTunnels--;
+      const left = (tunnelsPerLine.get(line) || 1) - 1;
+      if (left > 0) tunnelsPerLine.set(line, left);
+      else tunnelsPerLine.delete(line);
+    }
     log(`getrennt: ${entry.name}, aktiv: ${totalClients}`);
   });
   ws.on('error', () => {});
@@ -469,23 +579,39 @@ function readBody(req, limit = 4096) {
 }
 
 // Verwaltungsschlüssel prüfen – mit derselben Sperre nach Fehlversuchen wie beim Tunnel.
+const adminFailed = new Map(); // IP -> { count, until, last } – eigener Zähler, unabhängig von den Tunnel-Anmeldungen
+
 function adminAllowed(req, res) {
   const ip = clientIp(req);
-  const f = failed.get(ip);
-  if (f && f.until > Date.now()) {
+  const now = Date.now();
+  const f = adminFailed.get(ip);
+  if (f && f.until > now) {
     json(res, 429, { error: 'locked' });
     return false;
   }
   const auth = String(req.headers.authorization || '');
   if (isAdminKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '')) {
-    failed.delete(ip);
+    adminFailed.delete(ip);
     return true;
   }
-  const count = (f?.count || 0) + 1;
-  failed.set(ip, { count, until: count >= 5 ? Date.now() + 10 * 60 * 1000 : 0 });
+  // Fehlversuche zählen über zehn Minuten; nach dem fünften ist zehn Minuten Schluss.
+  const count = (f && now - f.last < 10 * 60 * 1000 ? f.count : 0) + 1;
+  adminFailed.set(ip, { count, last: now, until: count >= 5 ? now + 10 * 60 * 1000 : 0 });
+  if (adminFailed.size > 20000) adminFailed.delete(adminFailed.keys().next().value);
   log(`abgewiesen: falscher Verwaltungsschlüssel von ${ip}`);
   json(res, 401, { error: 'auth' });
   return false;
+}
+
+// Für die Grenzen je Anschluss zählt bei IPv6 das Netz (/64), nicht die einzelne Adresse – ein Anschluss hat davon
+// beliebig viele.
+function lineOf(ip) {
+  if (net.isIP(ip) !== 6) return ip;
+  const [head, tail = ''] = ip.toLowerCase().split('::');
+  const first = head ? head.split(':') : [];
+  const last = tail ? tail.split(':') : [];
+  const groups = ip.includes('::') ? [...first, ...Array(Math.max(0, 8 - first.length - last.length)).fill('0'), ...last] : first;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 async function handleHttp(req, res) {
@@ -510,6 +636,35 @@ async function handleHttp(req, res) {
     log(`Verzeichnis: ${req.method === 'POST' ? 'eingetragen' : 'entfernt'} ${url}`);
     return json(res, 200, { ok: true, servers: directory() });
   }
+  // Partner: lesen darf jeder Browser (mit „have“ nur, wenn sich etwas geändert hat), ändern nur die Verwaltung.
+  if (route === '/partners' && req.method === 'GET') {
+    const { version, text } = partnersData();
+    const have = /[?&]have=([0-9a-f]{16})(&|$)/.exec(String(req.url || ''));
+    if (have && have[1] === version) return json(res, 200, { version, unchanged: true });
+    // Die volle Liste kann groß sein (Bilder). Damit niemand den Server mit vielen halb abgeholten Antworten
+    // zustopft: nur begrenzt viele gleichzeitig, und wer die Antwort nicht abholt, wird getrennt.
+    if (partnersInFlight >= MAX_PARTNERS_IN_FLIGHT) return json(res, 503, { error: 'busy' });
+    partnersInFlight++;
+    const socket = req.socket;
+    const stall = () => socket.destroy();
+    socket.setTimeout(20000, stall);
+    res.on('close', () => {
+      partnersInFlight--;
+      socket.setTimeout(0);
+      socket.removeListener('timeout', stall);
+    });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': text.length });
+    return res.end(text);
+  }
+  if (route === '/partners' && req.method === 'PUT') {
+    if (!adminAllowed(req, res)) return undefined;
+    const body = await readBody(req, 3 * 1024 * 1024);
+    const next = { partners: cleanPartners(body.partners), popupEveryHours: Math.min(720, Math.max(1, Number(body.popupEveryHours) || 24)) };
+    writeJson(PARTNERS_FILE, next);
+    partnersCache = null;
+    log(`Partner: ${next.partners.length} veröffentlicht`);
+    return json(res, 200, { ok: true, version: partnersData().version, count: next.partners.length });
+  }
   // Verwaltungsschlüssel prüfen (für den Admin-Bereich des Browsers)
   if (route === '/admin' && req.method === 'GET') {
     if (!adminAllowed(req, res)) return undefined;
@@ -519,16 +674,20 @@ async function handleHttp(req, res) {
   // Selbstanmeldung: Der Browser holt sich einen eigenen Geräteschlüssel.
   if (route === '/enroll' && req.method === 'POST') {
     if (!PUBLIC_ACCESS) return json(res, 403, { error: 'closed' });
+    // Nur, was ein Cubiq Browser schickt: JSON und keine Herkunfts-Kopfzeile. Eine fremde Webseite kann so keine
+    // Anmeldungen im Namen ihrer Besucher auslösen (für JSON müsste sie erst fragen, und darauf antwortet der Server nicht).
+    if (req.headers.origin || !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return json(res, 415, { error: 'bad-request' });
     const ip = clientIp(req);
-    const e = enrolled.get(ip);
+    const line = lineOf(ip);
+    const e = enrolled.get(line);
     const day = today();
     if (e && e.day === day && e.count >= ENROLL_PER_IP) return json(res, 429, { error: 'rate' });
     if (devices.size >= MAX_DEVICES) pruneDevices();
     if (devices.size >= MAX_DEVICES) return json(res, 503, { error: 'full' });
-    enrolled.set(ip, { day, count: e && e.day === day ? e.count + 1 : 1 });
+    enrolled.set(line, { day, count: e && e.day === day ? e.count + 1 : 1 });
     if (enrolled.size > 50000) enrolled.delete(enrolled.keys().next().value);
     const token = 'cvpd_' + crypto.randomBytes(24).toString('base64url');
-    devices.set(sha(token), { created: day, seen: day });
+    devices.set(sha(token), { created: day, seen: day, used: false });
     devicesDirty = true;
     saveDevices();
     log(`neues Gerät angemeldet (${ip}), Geräte: ${devices.size}`);
@@ -572,11 +731,15 @@ server.on('upgrade', (req, socket, head) => {
   }
   failed.delete(ip);
   if ((activePerToken.get(entry.name) || 0) >= (entry.device ? MAX_CLIENTS_PER_DEVICE : MAX_CLIENTS_PER_TOKEN)) return reject(429, 'Too Many Requests');
-  if (totalClients >= MAX_TUNNELS) return reject(503, 'Service Unavailable');
   if (entry.device) {
+    // Grenzen des offenen Betriebs gelten nur für Geräteschlüssel – wer einen eigenen Zugangsschlüssel hat (der
+    // Betreiber), kommt auch dann hinein, wenn der Server voll ist.
+    if (deviceTunnels >= MAX_TUNNELS) return reject(503, 'Service Unavailable');
+    if ((tunnelsPerLine.get(lineOf(ip)) || 0) >= MAX_TUNNELS_PER_IP) return reject(429, 'Too Many Requests');
     const d = devices.get(entry.hash);
-    if (d && d.seen !== today()) {
+    if (d && (d.seen !== today() || !d.used)) {
       d.seen = today();
+      d.used = true;
       devicesDirty = true;
     }
   }
@@ -596,6 +759,8 @@ setInterval(() => {
   pruneDevices();
   const day = today();
   for (const [ip, e] of enrolled) if (e.day !== day) enrolled.delete(ip);
+  const now = Date.now();
+  for (const [ip, f] of adminFailed) if (f.until < now && now - f.last > 10 * 60 * 1000) adminFailed.delete(ip);
 }, 3600000).unref();
 
 setInterval(() => {

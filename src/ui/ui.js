@@ -969,6 +969,49 @@ cubiq.on('pw-prompt', (prompt) => {
   showPw();
 });
 
+// ---------------------------------------------------------------- Partner von Cubiq (Leiste)
+
+// Hinweise auf Partner zeigt der Browser selbst – nicht die Webseite. Immer als „Anzeige“ gekennzeichnet, immer zu
+// schließen; wie oft etwas erscheint, bestimmt der Hauptprozess. Bilder sind eingebettet (data:image/…).
+// Hier lebt nur die Leiste; die Einblendung zeigt die Startseite selbst (dort stört sie niemanden beim Tippen).
+const partnerImage = (p) => (p && typeof p.image === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p.image) ? p.image : '');
+let barPartner = null;
+let lastPartnerMoment = 0;
+
+function showPartnerBar(p) {
+  barPartner = p;
+  const img = $('#partner-bar-img');
+  const src = partnerImage(p);
+  img.hidden = !src;
+  if (src) img.src = src;
+  $('#partner-bar-name').textContent = p.name;
+  $('#partner-bar-text').textContent = p.text || p.host || '';
+  $('#partner-bar-open').title = t('pt.openTitle', { name: p.name, host: p.host || '' });
+  $('#partnerbar').hidden = false;
+  cubiq.send('partner:shown', p.id); // erst jetzt gilt sie als gezeigt
+}
+
+$('#partner-bar-open').addEventListener('click', () => {
+  if (barPartner) cubiq.send('partner:open', barPartner.id);
+  $('#partnerbar').hidden = true;
+});
+$('#partner-bar-close').addEventListener('click', () => ($('#partnerbar').hidden = true));
+
+// Ein passender Moment für die Leiste: nach dem Start und wenn ein neuer Tab aufgeht – nur, solange die Startseite
+// zu sehen ist. So verschiebt sie nie den Inhalt einer Webseite, auf der gerade jemand klicken will. Nicht in
+// privaten Fenstern.
+const onStartPage = () => {
+  const tab = activeTab();
+  return Boolean(tab && tab.internal && !tab.loading && /^cubiq:\/\/newtab/.test(tab.url || ''));
+};
+
+async function partnerMoment() {
+  if (state.isPrivate || !$('#partnerbar').hidden || !onStartPage() || Date.now() - lastPartnerMoment < 30000) return;
+  lastPartnerMoment = Date.now();
+  const bar = await cubiq.invoke('partner:next').catch(() => null);
+  if (bar && onStartPage()) showPartnerBar(bar);
+}
+
 // ---------------------------------------------------------------- 2-Faktor hinzufügen (QR-Code auf der Seite)
 
 let infoAction = null;
@@ -1091,6 +1134,7 @@ cubiq.on('init', (d) => {
   renderVpnButton();
   renderBookmarksBar();
   renderAddonsButton();
+  setTimeout(partnerMoment, 4000);
 });
 cubiq.on('tab-added', ({ tab, index }) => {
   state.tabs.set(tab.id, tab);
@@ -1124,6 +1168,7 @@ cubiq.on('tab-active', (id) => {
   state.editing = document.activeElement === address && document.hasFocus();
   if (!$('#findbar').hidden) closeFind();
   tabsEl.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  setTimeout(partnerMoment, 1500);
 });
 cubiq.on('tabs-order', (order) => {
   state.order = order;
