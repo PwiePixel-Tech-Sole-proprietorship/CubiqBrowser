@@ -328,6 +328,8 @@ let pendingCounter = 0;
 // Einstellungen des Passwort-Generators – was übergeben wird, gilt und wird für das nächste Mal gemerkt.
 function generatorOptions(options) {
   const s = data.getSettings();
+  // Eine bloße Zahl (Bearbeiten-Dialog der Passwort-Seite) ist die Länge – sie gilt nur für dieses eine Passwort.
+  if (typeof options === 'number') return { length: Math.max(8, Math.min(64, Math.round(options) || s.pwGenLength)), digits: s.pwGenDigits, symbols: s.pwGenSymbols };
   const o = options && typeof options === 'object' ? options : {};
   const length = Number.isInteger(o.length) && o.length >= 8 && o.length <= 64 ? o.length : s.pwGenLength;
   const digits = typeof o.digits === 'boolean' ? o.digits : s.pwGenDigits;
