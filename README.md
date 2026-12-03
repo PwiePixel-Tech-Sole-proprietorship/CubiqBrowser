@@ -31,6 +31,8 @@ Konto und schickt keine Telemetrie. Eingebaut sind **Cubiq Shield** (Tracker- un
 - **Berechtigungen** (Kamera, Mikrofon, Standort, Benachrichtigungen …) nur auf Nachfrage; die Antwort gilt, bis der
   Browser beendet wird.
 - **Browserdaten löschen** (Verlauf, Cookies und Website-Daten, Cache) für einen Zeitraum oder bei jedem Beenden.
+- **Passwort-Manager** mit Pflicht-Tresorpasswort (7 Tage entsperrt), Schlüssel-Symbol auf jeder Seite, Menü am
+  Anmeldefeld, Passwort-Generator, 2-Faktor-Codes, Sicherheits-Check und Import/Export – siehe „Passwörter“.
 - **Cubiq Shield** und **Cubiq VPN** – siehe unten.
 
 ### Tastenkürzel
@@ -316,40 +318,72 @@ Wie man ein eigenes Add-on schreibt, steht in [`docs/ADDONS.md`](docs/ADDONS.md)
 
 ## Passwörter
 
-Nach einer Anmeldung auf einer Seite bietet der Browser an, die Zugangsdaten zu speichern, und füllt sie beim
-nächsten Besuch von selbst aus (beides abschaltbar unter Einstellungen → Passwörter). Verwalten lassen sie sich unter
-Menü → **Passwörter** (`cubiq://passwords`): ansehen, kopieren, ändern, löschen, von Hand hinzufügen, sichere
-Passwörter erzeugen.
+Der eingebaute Passwort-Manager ersetzt ein Zusatzprogramm wie 1Password oder Bitwarden für den Browser: Nach einer
+Anmeldung bietet er an, die Zugangsdaten zu speichern, füllt sie beim nächsten Besuch aus, schlägt bei der
+Registrierung sichere Passwörter vor und verwaltet alles unter Menü → **Passwörter** (`cubiq://passwords`).
 
-- Gespeichert wird nur für verschlüsselte Seiten (`https://`) und den eigenen Rechner (`localhost`).
-- Die Passwörter liegen nur auf diesem Gerät, einzeln verschlüsselt über den Schlüsselbund des Systems (Windows DPAPI,
-  macOS-Schlüsselbund, unter Linux z. B. GNOME-Schlüsselbund). Fehlt ein Schlüsselbund, wird mit einem Schlüssel aus
-  einer nur für den Benutzer lesbaren Datei im Profil verschlüsselt – schwächer, aber nie Klartext.
-- Es gibt keine Synchronisierung. Ohne Hauptpasswort (siehe unten) kann jeder, der am angemeldeten Benutzerkonto des
-  Rechners sitzt, die Passwörter im Browser ansehen.
-- In privaten Fenstern wird ausgefüllt, aber nichts Neues gespeichert.
+- Gespeichert und ausgefüllt wird nur auf verschlüsselten Seiten (`https://`) und auf dem eigenen Rechner
+  (`localhost`).
+- Alles liegt nur auf diesem Gerät, es gibt keine Synchronisierung. In privaten Fenstern wird ausgefüllt, aber nichts
+  Neues gespeichert.
+
+### Tresorpasswort
+
+Alle Passwörter und 2-Faktor-Geheimnisse sind mit einem Tresorschlüssel verschlüsselt, der sich nur mit dem
+**Tresorpasswort** öffnen lässt (scrypt und AES-256-GCM). Das Tresorpasswort ist **Pflicht**: Beim ersten Speichern
+oder beim ersten Klick auf das Schlüssel-Symbol legt man es fest (mindestens 10 Zeichen). Ohne es lässt sich nichts
+ansehen, kopieren, ausfüllen oder speichern.
+
+- **Entsperrt bleibt der Tresor 7 Tage**, danach fragt der Browser das Tresorpasswort wieder ab – auch über einen
+  Neustart hinweg. Der Tresorschlüssel liegt dafür, verschlüsselt mit dem Schlüsselbund des Systems (Windows: an den
+  Benutzer gebunden), samt Ablaufzeit im Profil. Wählbar unter Passwörter → Tresor → „Entsperrt lassen“: 7 Tage,
+  1 Tag, bis zum Beenden des Browsers oder 15 Minuten ohne Benutzung. Ohne Schlüsselbund (manche Linux-Systeme) gilt
+  das Entsperren höchstens bis zum Beenden.
+- **Sofort sperren** geht über das Schlüssel-Symbol („Tresor sperren“) oder die Passwort-Seite; auf Wunsch sperrt
+  der Tresor mit, wenn der Computer gesperrt wird oder in den Ruhezustand geht.
+- Nach fünf falschen Eingaben gibt es eine wachsende Wartezeit.
+- Das Tresorpasswort lässt sich ändern, aber **nicht wiederherstellen**. Wer es vergisst, kann den Tresor nur
+  zurücksetzen; dabei wird alles gelöscht.
+- Kopierte Passwörter und Codes verschwinden nach 30 Sekunden wieder aus der Zwischenablage.
+- Seitenadressen und Benutzernamen bleiben lesbar gespeichert (damit das Schlüssel-Symbol zeigen kann, ob es für eine
+  Seite etwas gibt); geschützt sind Passwörter und 2-Faktor-Geheimnisse. Gegen Schadsoftware, die auf dem Rechner
+  mitliest, während der Tresor offen ist, hilft kein Tresorpasswort.
+
+Wer schon Passwörter aus einer älteren Version gespeichert hat, legt beim nächsten Öffnen einmal das Tresorpasswort
+fest; dabei wird alles mit dem neuen Tresorschlüssel neu verschlüsselt. Bis dahin wird nichts ausgefüllt.
 
 ### Schlüssel-Symbol in der Adressleiste
 
-Gibt es für die Seite im Tab etwas im Tresor, erscheint in der Adressleiste ein Schlüssel. Ein Klick zeigt die Konten
-dieser Seite: ausfüllen, Passwort kopieren, 2-Faktor-Code kopieren. Ist der Tresor gesperrt, fragt das Feld dort nach
-dem Hauptpasswort.
+Auf jeder Webseite steht in der Adressleiste ein Schlüssel – grün, wenn es für die Seite ein Konto gibt, gelb, solange
+der Tresor gesperrt ist. Ein Klick öffnet:
 
-### Hauptpasswort
+- die **Konten dieser Seite**: ausfüllen, Benutzername, Passwort oder 2-Faktor-Code kopieren;
+- den **Passwort-Generator**: Länge (8–64), mit/ohne Ziffern und Sonderzeichen, Stärke-Anzeige; „In die Seite
+  eintragen“ füllt das neue Passwort samt Wiederholung aus;
+- die **Suche im ganzen Tresor** (kopieren; ausfüllen nur auf der passenden Seite);
+- „Alle Passwörter“ und „Tresor sperren“.
 
-Auf der Passwort-Seite lässt sich ein **Hauptpasswort** festlegen (mindestens 8 Zeichen). Dann sind alle Passwörter
-und 2-Faktor-Geheimnisse mit einem Tresorschlüssel verschlüsselt, der sich nur mit dem Hauptpasswort öffnen lässt
-(scrypt und AES-256-GCM). Der Tresor ist gesperrt nach dem Start des Browsers, nach „Jetzt sperren“ und nach
-15 Minuten ohne Benutzung; solange wird nichts ausgefüllt, angezeigt oder kopiert. Nach fünf falschen Eingaben gibt
-es eine wachsende Wartezeit.
+Ist der Tresor gesperrt oder noch nicht eingerichtet, fragt das Menü zuerst nach dem Tresorpasswort.
 
-- Ohne das Hauptpasswort kommt niemand an die Inhalte – auch nicht über die Dateien im Profil.
-- Es lässt sich **nicht wiederherstellen**. Wer es vergisst, kann den Tresor nur zurücksetzen; dabei wird alles
-  gelöscht.
-- Seitenadressen und Benutzernamen bleiben lesbar gespeichert (damit das Schlüssel-Symbol auch bei gesperrtem Tresor
-  erscheinen kann); geschützt sind die Passwörter und 2-Faktor-Geheimnisse.
-- Das Hauptpasswort schützt gespeicherte Daten. Gegen Schadsoftware, die auf dem Rechner mitliest, während der Tresor
-  offen ist, hilft es nicht.
+### Menü am Anmeldefeld
+
+Klickt man auf einer Seite in ein Anmelde- oder Passwortfeld, erscheint darunter ein kleines Menü: gespeicherte Konten
+der Seite zum Auswählen, bei Registrierungs- und „Passwort ändern“-Formularen **„Sicheres Passwort vorschlagen“**,
+bei gesperrtem Tresor „Tresor entsperren“. Das Menü liegt abgeschottet in der Seite (geschlossener Schattenbaum): Die
+Webseite sieht weder Kontonamen noch Passwörter, bevor man selbst eines auswählt. Abschaltbar zusammen mit dem
+automatischen Ausfüllen unter Einstellungen → Passwörter.
+
+### Sicherheits-Check, Import und Export
+
+Auf der Passwort-Seite zeigt der **Sicherheits-Check** schwache, mehrfach benutzte und über ein Jahr alte Passwörter
+(geprüft nur auf diesem Rechner), jeweils mit einem Knopf zur Seite, um das Passwort zu ändern. Auf Knopfdruck prüft
+**„Datenlecks prüfen“** die Passwörter gegen „Have I Been Pwned“: Dabei geht für jedes Passwort nur der Anfang seines
+SHA-1-Fingerabdrucks (5 Zeichen) hinaus; die Liste der passenden Fingerabdrücke wird hier verglichen – das Passwort
+selbst verlässt nie den Rechner.
+
+**Importieren** liest die CSV-Ausfuhr von Chrome, Edge, Brave, Firefox, 1Password und Bitwarden (samt 2-Faktor als
+`otpauth://`-Adresse, wo vorhanden). **Exportieren** schreibt alle Einträge als CSV-Datei – nur nach erneuter Eingabe
+des Tresorpassworts, und mit dem deutlichen Hinweis, dass diese Datei nicht verschlüsselt ist.
 
 ### 2-Faktor-Codes
 
@@ -425,6 +459,9 @@ Private Fenster speichern davon nichts. Es gibt kein Konto, keine Synchronisieru
   einem freigegebenen Server meldet sich der Browser dort an und bekommt einen zufälligen Geräteschlüssel.
 - **Partner:** zusammen mit dem VPN-Verzeichnis ein Abruf der Partner-Liste (`/partners`) – nur, wenn sich etwas
   geändert hat, wird sie übertragen. Sonst entsteht durch die Partner-Hinweise kein Netzverkehr, bis du einen anklickst.
+- **Datenleck-Prüfung der Passwörter:** nur auf Knopfdruck (Passwort-Seite → Sicherheits-Check) – je Passwort eine
+  Anfrage an `api.pwnedpasswords.com` mit den ersten 5 Zeichen seines SHA-1-Fingerabdrucks, nie das Passwort selbst.
+  Mit eingeschaltetem VPN durch den Tunnel.
 - **IP-Prüfung:** nur auf Knopfdruck, eine Anfrage an `api.ipify.org`.
 - **Übersetzen:** nur auf Klick – die Seite wird dann über `translate.google.com` geladen (die Adresse der Seite geht
   an Google).

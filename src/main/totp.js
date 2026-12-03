@@ -73,6 +73,14 @@ function code(params, now = Date.now()) {
   };
 }
 
+// Zurück zur Einrichtungs-Adresse (für die Ausfuhr – andere Programme lesen sie ein).
+function toUri(params) {
+  const label = encodeURIComponent(params.issuer ? `${params.issuer}:${params.account || ''}` : params.account || 'Konto');
+  const q = new URLSearchParams({ secret: params.secret, algorithm: params.algorithm || 'SHA1', digits: String(params.digits || 6), period: String(params.period || 30) });
+  if (params.issuer) q.set('issuer', params.issuer);
+  return `otpauth://totp/${label}?${q}`;
+}
+
 // QR-Code in einem Bild der Seite suchen (NativeImage aus capturePage). Liefert den Text oder ''.
 function readQr(image) {
   if (!image || image.isEmpty()) return '';
@@ -99,4 +107,4 @@ function readQr(image) {
   return text;
 }
 
-module.exports = { parse, code, readQr, base32Decode };
+module.exports = { parse, code, toUri, readQr, base32Decode };

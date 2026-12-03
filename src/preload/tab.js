@@ -145,7 +145,6 @@ function passwordManager() {
 
   let logins = null;
   let asked = false;
-  let chooser = null;
 
   function fill(login, pass) {
     const user = usernameField(pass);
@@ -154,41 +153,153 @@ function passwordManager() {
     ipcRenderer.send('pw:used', login.username);
   }
 
-  // Mehrere Konten für die Seite: kleine Auswahl unter dem Feld (abgeschottet in einem geschlossenen Schattenbaum).
-  function showChooser(anchor, pass) {
-    hideChooser();
-    if (!logins || logins.length < 2) return;
+  // Sieht das Feld nach „neues Passwort“ aus (Registrierung, Passwort ändern)?
+  function isNewPassword(pass) {
+    if (!pass || pass.type !== 'password') return false;
+    if (/new-password/i.test(pass.autocomplete || pass.getAttribute('autocomplete') || '')) return true;
+    if (/current-password/i.test(pass.getAttribute('autocomplete') || '')) return false;
+    if (/new|neu|confirm|repeat|wiederhol|bestätig|register|signup|sign.?up|create|erstell/i.test(`${pass.name} ${pass.id} ${pass.placeholder || ''}`)) return true;
+    const scope = pass.form || document;
+    return [...scope.querySelectorAll('input[type="password"]')].filter(visible).length >= 2;
+  }
+
+  // Felder für das neue Passwort (samt Wiederholung) im Formular des Feldes.
+  function newPasswordFields(pass) {
+    const scope = (pass && pass.form) || document;
+    const all = [...scope.querySelectorAll('input[type="password"]')].filter(visible);
+    const fresh = all.filter((el) => isNewPassword(el) && !/current-password|old|alt|bisher|aktuell/i.test(`${el.getAttribute('autocomplete') || ''} ${el.name} ${el.id}`));
+    return fresh.length ? fresh : pass ? [pass] : all.slice(0, 1);
+  }
+
+  async function fillGenerated(password, anchor) {
+    const fields = newPasswordFields(anchor && anchor.type === 'password' ? anchor : passwordFields().find(isNewPassword) || passwordFields()[0]);
+    for (const el of fields) setValue(el, password);
+    return fields.length > 0;
+  }
+
+  // ----------------------------------------------------------- Menü am Feld (wie bei Passwort-Managern üblich)
+
+  // Abgeschottet in einem geschlossenen Schattenbaum: Die Seite sieht nur einen leeren Rahmen, nicht den Inhalt.
+  let menu = null;
+  let menuFor = null;
+  let menuSeq = 0;
+
+  function hideMenu() {
+    if (menu) menu.remove();
+    menu = null;
+    menuFor = null;
+    menuSeq++;
+  }
+
+  function placeMenu() {
+    if (!menu || !menuFor || !menuFor.isConnected) return hideMenu();
+    const r = menuFor.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, r.left + window.scrollX)}px`;
+    menu.style.top = `${r.bottom + window.scrollY + 4}px`;
+  }
+
+  function row(root, label, sub, onPick, accent) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;cursor:pointer;font:inherit';
+    const main = document.createElement('span');
+    main.textContent = label;
+    main.style.cssText = `overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${accent ? 'color:#a6d27a;font-weight:600' : ''}`;
+    b.append(main);
+    if (sub) {
+      const small = document.createElement('span');
+      small.textContent = sub;
+      small.style.cssText = 'font:12px ui-monospace,Consolas,monospace;color:#9aa69d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      b.append(small);
+    }
+    b.addEventListener('mouseenter', () => (b.style.background = '#1d2520'));
+    b.addEventListener('mouseleave', () => (b.style.background = 'transparent'));
+    // mousedown statt click: Das Feld behält den Fokus, die Seite bemerkt keinen Klick.
+    b.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick();
+    });
+    root.append(b);
+  }
+
+  async function showMenu(field) {
+    if (menuFor === field) return;
+    hideMenu();
+    const seq = ++menuSeq;
+    const status = await ipcRenderer.invoke('pw:status').catch(() => null);
+    if (seq !== menuSeq || !status || !status.enabled || document.activeElement !== field) return;
+    const pass = field.type === 'password' ? field : passwordFields().find((el) => !field.form || el.form === field.form) || passwordFields()[0];
+    const offerNew = Boolean(pass && field.type === 'password' && isNewPassword(field));
+    const items = [];
+    if (status.needsSetup || status.locked) {
+      if (status.count > 0 || offerNew) items.push(['open', status.needsSetup ? 'Tresor einrichten' : 'Tresor entsperren', status.needsSetup ? 'Tresorpasswort festlegen, dann geht es weiter' : 'Mit dem Tresorpasswort']);
+    } else {
+      if (!offerNew) for (const acc of status.accounts.slice(0, 6)) items.push(['acc', acc.username || '(ohne Benutzername)', '', acc.id]);
+      if (offerNew) {
+        const generated = await ipcRenderer.invoke('pw:generate').catch(() => '');
+        if (seq !== menuSeq) return;
+        if (generated) items.push(['gen', 'Sicheres Passwort vorschlagen', generated]);
+      }
+    }
+    if (!items.length || document.activeElement !== field) return;
+
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;z-index:2147483647;';
     const root = host.attachShadow({ mode: 'closed' });
     const box = document.createElement('div');
-    box.style.cssText = 'font:13px system-ui,sans-serif;background:#111613;color:#eef4ef;border:1px solid #29332c;border-radius:10px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45);min-width:200px;max-width:320px';
-    for (const login of logins) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.textContent = login.username || '(ohne Benutzername)';
-      row.style.cssText = 'display:block;width:100%;text-align:left;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;cursor:pointer;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-      row.addEventListener('mouseenter', () => (row.style.background = '#1d2520'));
-      row.addEventListener('mouseleave', () => (row.style.background = 'transparent'));
-      row.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        fill(login, pass);
-        hideChooser();
-      });
-      box.append(row);
+    box.style.cssText = 'font:13px system-ui,"Segoe UI",sans-serif;background:#111613;color:#eef4ef;border:1px solid #29332c;border-radius:10px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45);min-width:220px;max-width:340px';
+    const head = document.createElement('div');
+    head.textContent = 'Cubiq Passwörter';
+    head.style.cssText = 'font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7f8c83;padding:4px 10px 6px';
+    box.append(head);
+    for (const [kind, label, sub, id] of items) {
+      row(box, label, sub, async () => {
+        if (kind === 'open') {
+          ipcRenderer.send('pw:open-key');
+        } else if (kind === 'acc') {
+          const login = await ipcRenderer.invoke('pw:fill-id', id).catch(() => null);
+          if (login && pass) fill(login, pass);
+          else if (login) {
+            const user = usernameField(field) || field;
+            setValue(user, login.username);
+          }
+        } else if (kind === 'gen') {
+          await fillGenerated(sub, field);
+        }
+        hideMenu();
+      }, kind === 'gen');
     }
     root.append(box);
-    const r = anchor.getBoundingClientRect();
-    host.style.left = `${r.left + window.scrollX}px`;
-    host.style.top = `${r.bottom + window.scrollY + 4}px`;
     document.documentElement.append(host);
-    chooser = host;
+    menu = host;
+    menuFor = field;
+    placeMenu();
   }
 
-  function hideChooser() {
-    if (chooser) chooser.remove();
-    chooser = null;
+  // Welche Felder bekommen das Menü? Passwortfelder und das Benutzerfeld davor.
+  function loginField(el) {
+    if (!(el instanceof HTMLInputElement) || !visible(el) || el.readOnly) return false;
+    if (el.type === 'password') return true;
+    if (!['text', 'email', 'tel', ''].includes((el.getAttribute('type') || '').toLowerCase())) return false;
+    const pass = passwordFields().find((p) => !el.form || p.form === el.form);
+    if (pass) return usernameField(pass) === el;
+    // Zweistufige Anmeldung (erst nur der Benutzername): am Namen des Feldes erkennen.
+    return /user|login|email|e-mail|konto|account|kennung/i.test(`${el.autocomplete} ${el.name} ${el.id} ${el.type}`);
   }
+
+  document.addEventListener('focusin', (e) => {
+    if (loginField(e.target)) showMenu(e.target).catch(() => {});
+    else if (menu && e.target !== menuFor) hideMenu();
+  }, true);
+  document.addEventListener('focusout', (e) => {
+    if (e.target === menuFor) setTimeout(() => document.activeElement !== menuFor && hideMenu(), 120);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu) hideMenu();
+  }, true);
+  window.addEventListener('scroll', placeMenu, { passive: true, capture: true });
+  window.addEventListener('resize', placeMenu, { passive: true });
 
   async function tryFill() {
     const fields = passwordFields();
@@ -200,18 +311,9 @@ function passwordManager() {
     if (!logins || !logins.length) return;
     const pass = fields[0];
     // Nur ausfüllen, wenn es nach einer Anmeldung aussieht (ein Passwortfeld) und noch nichts eingetragen ist.
-    if (fields.length === 1 && !pass.value && !pass.dataset.cubiqFilled) {
+    if (fields.length === 1 && !pass.value && !pass.dataset.cubiqFilled && !isNewPassword(pass)) {
       pass.dataset.cubiqFilled = '1';
       fill(logins[0], pass);
-    }
-    if (logins.length > 1) {
-      for (const el of [usernameField(pass), pass]) {
-        if (el && !el.dataset.cubiqChooser) {
-          el.dataset.cubiqChooser = '1';
-          el.addEventListener('focus', () => showChooser(el, pass));
-          el.addEventListener('blur', () => setTimeout(hideChooser, 150));
-        }
-      }
     }
   }
 
@@ -225,6 +327,14 @@ function passwordManager() {
     // Erst nur das Benutzerfeld da (zweistufige Anmeldung): wenigstens den Benutzernamen eintragen.
     const user = [...document.querySelectorAll('input')].find((el) => visible(el) && ['text', 'email'].includes((el.getAttribute('type') || 'text').toLowerCase()) && !el.value);
     if (user && login && login.username) setValue(user, login.username);
+  });
+
+  // Erzeugtes Passwort aus dem Schlüssel-Menü eintragen – in das gerade benutzte Passwortfeld bzw. die Felder für ein
+  // neues Passwort.
+  ipcRenderer.on('pw:fill-new', (event, password) => {
+    if (typeof password !== 'string' || !password) return;
+    const active = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'password' ? document.activeElement : null;
+    fillGenerated(password, active);
   });
 
   // ----------------------------------------------------------- Abgeschickte Anmeldung melden

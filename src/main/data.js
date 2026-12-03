@@ -34,6 +34,11 @@ const DEFAULT_SETTINGS = {
   vpnDirectoryKey: '', // Verwaltungsschlüssel fürs Server-Verzeichnis (verschlüsselt) – nur im Admin-Bereich benutzt
   passwordSave: true, // Speichern von Passwörtern anbieten
   passwordAutofill: true, // Anmeldedaten automatisch ausfüllen
+  vaultRemember: '7d', // wie lange der Tresor nach dem Entsperren offen bleibt: 15m | session | 1d | 7d
+  vaultLockOnScreen: false, // Tresor sperren, wenn der Computer gesperrt wird oder in den Ruhezustand geht
+  pwGenLength: 20, // Passwort-Generator: Länge
+  pwGenDigits: true, // … mit Ziffern
+  pwGenSymbols: true, // … mit Sonderzeichen
   translateTo: '', // zuletzt gewählte Zielsprache beim Übersetzen (leer = Sprache des Browsers)
   settingsVersion: 2,
 };
@@ -106,6 +111,8 @@ function setSetting(key, value) {
   }
   if (key === 'language' && !['de', 'en'].includes(value)) throw new Error('Unbekannte Sprache');
   if (key === 'startup' && !['newtab', 'restore', 'url'].includes(value)) throw new Error('Unbekannter Wert');
+  if (key === 'vaultRemember' && !['15m', 'session', '1d', '7d'].includes(value)) throw new Error('Unbekannter Wert');
+  if (key === 'pwGenLength' && !(Number.isInteger(value) && value >= 8 && value <= 64)) throw new Error('Unbekannter Wert');
   settings[key] = value;
   store.save('settings', () => settings);
   events.emit('settings', key, value);

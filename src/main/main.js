@@ -1,7 +1,7 @@
 'use strict';
 // Cubiq Browser – Einstieg (Hauptprozess).
 
-const { app, protocol, Menu, webContents } = require('electron');
+const { app, protocol, Menu, webContents, powerMonitor } = require('electron');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'cubiq', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true } },
@@ -169,6 +169,15 @@ function start() {
       win.broadcast('pw-state', state);
     });
     passwords.events.on('change', () => win.eachTab((tab, w) => w.update(tab)));
+    // Tresor: geänderte Dauer gilt sofort; auf Wunsch sperrt er mit dem Computer mit.
+    data.events.on('settings', (key) => {
+      if (key === 'vaultRemember') passwords.applyRemember();
+    });
+    for (const what of ['lock-screen', 'suspend']) {
+      powerMonitor.on(what, () => {
+        if (data.getSettings().vaultLockOnScreen) passwords.lock();
+      });
+    }
     addons.events.on('change', (list) => {
       win.broadcast('addons', list);
       toInternalPages('addons', list);
