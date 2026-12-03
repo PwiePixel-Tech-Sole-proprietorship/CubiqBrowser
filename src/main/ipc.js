@@ -969,6 +969,8 @@ function register() {
     const wc = tab && tab.view.webContents;
     const origin = wc && !wc.isDestroyed() ? passwords.originOf(wc.getURL()) : '';
     if (!origin) return { ok: false, error: 'bad-page' };
+    // Gespeichert wird im Tresor – also erst entsperren bzw. einrichten (die Oberfläche fragt dann nach).
+    if (passwords.isLocked()) return { ok: false, error: passwords.needsSetup() ? 'setup' : 'locked' };
     let text = '';
     try {
       // Manche Seiten bieten die Einrichtung auch als Link an – der ist zuverlässiger als das Bild.

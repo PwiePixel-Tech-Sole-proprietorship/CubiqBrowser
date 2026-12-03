@@ -402,6 +402,8 @@ async function openPanel(name) {
 async function closePanel() {
   if (!state.panel) return;
   if (state.panel === 'auth') answerAuth(null);
+  // Schlüssel-Menü ohne Entsperren geschlossen: Was danach geschehen sollte, entfällt.
+  if (state.panel === 'key' && state.vault.locked) keyAfterUnlock = null;
   state.panel = null;
   state.sel = -1;
   state.suggestions = [];
@@ -1097,7 +1099,11 @@ $('#pw-yes').addEventListener('click', async () => {
   // Gesperrter Tresor: erst das Hauptpasswort abfragen, dann speichern.
   const info = await cubiq.invoke('pw:site').catch(() => null);
   if (info && info.locked) {
-    keyAfterUnlock = () => answerPw('save');
+    // Nur genau diese Rückfrage speichern – ist sie bis zum Entsperren erledigt, passiert nichts.
+    const id = pwCurrent && pwCurrent.id;
+    keyAfterUnlock = () => {
+      if (pwCurrent && pwCurrent.id === id) answerPw('save');
+    };
     await renderKey();
     openPanel('key');
     return;
@@ -1178,6 +1184,13 @@ async function scanTotp() {
   await closePanel();
   await new Promise((resolve) => setTimeout(resolve, 250));
   const res = await cubiq.invoke('totp:scan').catch(() => ({ ok: false, error: 'failed' }));
+  if (!res.ok && (res.error === 'locked' || res.error === 'setup')) {
+    // Tresor zu: erst das Tresorpasswort, danach wird gleich gescannt.
+    keyAfterUnlock = scanTotp;
+    await renderKey();
+    openPanel('key');
+    return;
+  }
   if (!res.ok) {
     const key = { 'no-qr': 'totp.noQr', 'bad-page': 'totp.badPage', 'not-totp': 'totp.notTotp' }[res.error] || 'totp.failed';
     showInfo(t(key), { error: true });

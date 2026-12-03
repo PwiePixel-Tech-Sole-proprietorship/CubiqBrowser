@@ -159,6 +159,7 @@ function keepOpen() {
 // Öffnet den Tresor mit dem Schlüssel für die eingestellte Dauer.
 function openFor(key) {
   vaultKey = key;
+  migrateLegacy();
   const mode = remembers();
   unlockedUntil = Date.now() + REMEMBER[mode];
   armTimer();
@@ -247,13 +248,18 @@ function setMaster(newPassword, currentPassword) {
     key = openWith(currentPassword);
     if (!key) return { ok: false, error: 'wrong' };
   } else {
+    // Einträge aus älteren Versionen (Schlüsselbund bzw. Schlüsseldatei) neu verschlüsseln. Was sich gerade nicht
+    // lesen lässt (Schlüsselbund nicht erreichbar), bleibt unverändert stehen und wird später nachgeholt – nie wird
+    // ein nicht lesbarer Eintrag durch einen leeren ersetzt.
+    if (vault.entries.some((e) => (e.secret || '').startsWith('mk:') || (e.totp || '').startsWith('mk:'))) return { ok: false, error: 'orphaned' };
     key = crypto.randomBytes(32);
-    const plain = vault.entries.map((e) => ({ secret: e.secret ? decrypt(e.secret) : '', totp: e.totp ? decrypt(e.totp) : '' }));
-    vaultKey = key;
-    vault.entries.forEach((e, i) => {
-      if (e.secret) e.secret = `mk:${seal(key, Buffer.from(plain[i].secret, 'utf8'))}`;
-      if (e.totp) e.totp = `mk:${seal(key, Buffer.from(plain[i].totp, 'utf8'))}`;
-    });
+    for (const e of vault.entries) {
+      for (const field of ['secret', 'totp']) {
+        if (!e[field]) continue;
+        const plain = legacyDecrypt(e[field]);
+        if (plain !== null) e[field] = `mk:${seal(key, Buffer.from(plain, 'utf8'))}`;
+      }
+    }
   }
   const salt = crypto.randomBytes(16).toString('hex');
   vault.master = { salt, wrapped: seal(deriveKey(newPassword, salt), key) };
@@ -295,7 +301,7 @@ function systemStore() {
 
 // Ersatz ohne Schlüsselbund: 256-Bit-Schlüssel in einer Datei (Rechte 0600) im Profil.
 let fileKey = null;
-function keyFile() {
+function keyFile(create = true) {
   if (fileKey) return fileKey;
   const file = path.join(app.getPath('userData'), 'vault.key');
   try {
@@ -305,6 +311,8 @@ function keyFile() {
     /* wird unten angelegt */
   }
   if (!fileKey) {
+    // Nur zum Lesen alter Einträge: Fehlt die Datei, gibt es nichts zu lesen – keinen neuen Schlüssel erfinden.
+    if (!create) throw new Error('no-key-file');
     fileKey = crypto.randomBytes(32);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, fileKey, { mode: 0o600 });
@@ -321,37 +329,58 @@ function protection() {
   return systemStore() ? 'system' : 'file';
 }
 
+// Verschlüsseln geht nur noch mit dem Tresorschlüssel (Tresorpasswort ist Pflicht).
 function encrypt(text) {
-  if (hasMaster()) {
-    if (isLocked()) throw new Error('locked');
-    keepOpen();
-    return `mk:${seal(vaultKey, Buffer.from(String(text), 'utf8'))}`;
-  }
-  if (systemStore()) return `ss:${safeStorage.encryptString(String(text)).toString('base64')}`;
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', keyFile(), iv);
-  const body = Buffer.concat([cipher.update(String(text), 'utf8'), cipher.final()]);
-  return `kf:${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64')}`;
+  if (isLocked()) throw new Error('locked');
+  keepOpen();
+  return `mk:${seal(vaultKey, Buffer.from(String(text), 'utf8'))}`;
 }
 
 function decrypt(secret) {
+  if (!secret || isLocked()) return '';
   try {
     if (secret.startsWith('mk:')) {
-      if (!vaultKey || isLocked()) return '';
       keepOpen();
       return unseal(vaultKey, secret.slice(3)).toString('utf8');
     }
+  } catch {
+    return '';
+  }
+  // Altdaten (noch nicht umgeschlüsselt): nur bei offenem Tresor lesbar.
+  return legacyDecrypt(secret) || '';
+}
+
+// Einträge aus älteren Versionen lesen: Schlüsselbund (ss:) oder Schlüsseldatei (kf:). null = nicht lesbar.
+function legacyDecrypt(secret) {
+  try {
     if (secret.startsWith('ss:')) return safeStorage.decryptString(Buffer.from(secret.slice(3), 'base64'));
     if (secret.startsWith('kf:')) {
       const raw = Buffer.from(secret.slice(3), 'base64');
-      const decipher = crypto.createDecipheriv('aes-256-gcm', keyFile(), raw.subarray(0, 12));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', keyFile(false), raw.subarray(0, 12));
       decipher.setAuthTag(raw.subarray(12, 28));
       return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
     }
   } catch {
-    /* nicht lesbar (anderes Gerät/anderer Benutzer) */
+    /* nicht lesbar (anderes Gerät/anderer Benutzer, Schlüsselbund gerade nicht erreichbar) */
   }
-  return '';
+  return null;
+}
+
+// Nach dem Entsperren: Altdaten, die beim Festlegen nicht lesbar waren, jetzt umschlüsseln.
+function migrateLegacy() {
+  if (!vaultKey) return;
+  let changed = false;
+  for (const e of vault.entries) {
+    for (const field of ['secret', 'totp']) {
+      if (!e[field] || e[field].startsWith('mk:')) continue;
+      const plain = legacyDecrypt(e[field]);
+      if (plain !== null) {
+        e[field] = `mk:${seal(vaultKey, Buffer.from(plain, 'utf8'))}`;
+        changed = true;
+      }
+    }
+  }
+  if (changed) store.save('passwords', () => vault, 0);
 }
 
 // Nur Seiten mit Verschlüsselung (https) – und der eigene Rechner zum Entwickeln.
@@ -427,7 +456,16 @@ function loginsFor(origin) {
     .filter((e) => e.password);
 }
 
-function save({ origin, username, password }) {
+function save(login) {
+  const entry = upsert(login);
+  persist();
+  return publicEntry(entry);
+}
+
+const MAX_ENTRIES = 5000;
+
+// Anlegen oder ändern – ohne Speichern und ohne Ereignis (der Import ruft das tausendfach auf).
+function upsert({ origin, username, password }) {
   if (!available()) throw new Error('unavailable');
   if (isLocked()) throw new Error('locked');
   const o = originOf(origin);
@@ -442,12 +480,12 @@ function save({ origin, username, password }) {
     entry.updated = now;
     entry.used = now;
   } else {
+    // Voll: nie still alte Einträge verdrängen.
+    if (vault.entries.length >= MAX_ENTRIES) throw new Error('full');
     entry = { id: crypto.randomBytes(8).toString('hex'), origin: o, username: user, secret: encrypt(pass), created: now, updated: now, used: now };
     vault.entries.push(entry);
-    if (vault.entries.length > 5000) vault.entries.shift();
   }
-  persist();
-  return publicEntry(entry);
+  return entry;
 }
 
 // Was würde ein Speichern bewirken? 'same' (schon so gespeichert), 'update' (anderes Passwort), 'new'.
@@ -466,6 +504,7 @@ function touch(origin, username) {
 }
 
 function update(id, patch) {
+  if (isLocked()) throw new Error('locked');
   const entry = vault.entries.find((e) => e.id === id);
   if (!entry) throw new Error('not-found');
   if (!available()) throw new Error('unavailable');
@@ -485,6 +524,7 @@ function remove(id) {
 }
 
 function reveal(id) {
+  if (isLocked()) return '';
   const entry = vault.entries.find((e) => e.id === id);
   return entry && entry.secret ? decrypt(entry.secret) : '';
 }
@@ -492,7 +532,7 @@ function reveal(id) {
 // ------------------------------------------------------------- 2-Faktor-Codes
 
 function totpParams(entry) {
-  if (!entry || !entry.totp) return null;
+  if (!entry || !entry.totp || isLocked()) return null;
   try {
     return JSON.parse(decrypt(entry.totp));
   } catch {
@@ -502,8 +542,10 @@ function totpParams(entry) {
 
 // Einrichtung speichern: am passenden Eintrag der Seite – oder als eigener Eintrag, wenn es noch keinen gibt.
 function totpSave(origin, params) {
+  if (isLocked()) throw new Error('locked');
   const o = originOf(origin);
   if (!o) throw new Error('bad-url');
+  const sealed = encrypt(JSON.stringify(params)); // zuerst verschlüsseln – scheitert das, entsteht kein leerer Eintrag
   const mine = vault.entries.filter((e) => e.origin === o);
   const account = String(params.account || '').toLowerCase();
   let entry =
@@ -516,13 +558,14 @@ function totpSave(origin, params) {
     entry = { id: crypto.randomBytes(8).toString('hex'), origin: o, username: String(params.account || params.issuer || '').slice(0, 300), secret: '', created: now, updated: now, used: now };
     vault.entries.push(entry);
   }
-  entry.totp = encrypt(JSON.stringify(params));
+  entry.totp = sealed;
   entry.updated = now;
   persist();
   return publicEntry(entry);
 }
 
 function totpSet(id, text) {
+  if (isLocked()) throw new Error('locked');
   const entry = vault.entries.find((e) => e.id === id);
   if (!entry) throw new Error('not-found');
   entry.totp = encrypt(JSON.stringify(totp.parse(text)));
@@ -778,33 +821,53 @@ function importCsv(text) {
   const iPass = col('password', 'login_password', 'passwort', 'pass');
   const iTotp = col('totp', 'login_totp', 'otpauth', 'one-time password', 'otp');
   if (iUrl < 0 || iPass < 0) throw new Error('format');
-  const result = { added: 0, updated: 0, skipped: 0 };
-  for (const r of rows.slice(1).slice(0, 5000)) {
+  const result = { added: 0, updated: 0, skipped: 0, full: 0 };
+  for (const r of rows.slice(1)) {
     const raw = String(r[iUrl] || '').trim().split(/[\s,]+/)[0];
     const origin = originOf(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
     const password = String(r[iPass] || '');
-    const username = iUser >= 0 ? String(r[iUser] || '').trim() : '';
-    if (!origin || !password || password.length > 2000) {
+    const username = iUser >= 0 ? String(r[iUser] || '').trim().slice(0, 300) : '';
+    const otpText = iTotp >= 0 ? String(r[iTotp] || '').trim() : '';
+    let otp = null;
+    if (otpText) {
+      try {
+        otp = totp.parse(otpText);
+      } catch {
+        otp = null; // unbrauchbarer 2-Faktor-Eintrag: das Passwort bleibt trotzdem
+      }
+    }
+    if (!origin || password.length > 2000 || (!password && !otp)) {
       result.skipped++;
       continue;
     }
     const before = find(origin, username);
-    if (before && decrypt(before.secret) === password) {
-      result.skipped++;
+    if (!before && vault.entries.length >= MAX_ENTRIES) {
+      result.full++;
       continue;
     }
-    save({ origin, username, password });
-    result[before ? 'updated' : 'added']++;
-    const otp = iTotp >= 0 ? String(r[iTotp] || '').trim() : '';
+    let entry = before;
+    let changed = false;
+    if (password && (!before || decrypt(before.secret) !== password)) {
+      entry = upsert({ origin, username, password });
+      changed = true;
+    } else if (!before) {
+      // Nur 2-Faktor, kein Passwort (wie beim Einrichten über den QR-Code)
+      const now = Date.now();
+      entry = { id: crypto.randomBytes(8).toString('hex'), origin, username, secret: '', created: now, updated: now, used: now };
+      vault.entries.push(entry);
+      changed = true;
+    }
     if (otp) {
-      try {
-        const entry = find(origin, username);
-        entry.totp = encrypt(JSON.stringify(totp.parse(otp)));
-      } catch {
-        /* unbrauchbarer 2-Faktor-Eintrag: das Passwort bleibt trotzdem */
+      const sealed = encrypt(JSON.stringify(otp));
+      if (!entry.totp || JSON.stringify(totpParams(entry)) !== JSON.stringify(otp)) {
+        entry.totp = sealed;
+        changed = true;
       }
     }
+    if (!changed) result.skipped++;
+    else result[before ? 'updated' : 'added']++;
   }
+  // Einmal speichern und einmal Bescheid geben – nicht je Zeile.
   persist();
   return result;
 }

@@ -67,6 +67,8 @@
       'vl.transferText': 'Übernimm Passwörter aus Chrome, Edge, Firefox, 1Password oder Bitwarden (deren CSV-Export) – oder sichere deine eigenen als CSV-Datei.',
       'vl.import': 'Aus CSV-Datei importieren',
       'vl.imported': 'Importiert: {added} neu, {updated} aktualisiert, {skipped} übersprungen',
+      'vl.importFull': '{full} Einträge passten nicht mehr in den Tresor (höchstens 5000).',
+      'vl.orphaned': 'Im Tresor liegen Einträge, die mit einem früheren Tresorpasswort verschlüsselt sind. Setze den Tresor zurück, um neu anzufangen.',
       'vl.importFormat': 'In dieser Datei fehlen die Spalten für Adresse und Passwort.',
       'vl.importEmpty': 'Die Datei enthält keine Passwörter.',
       'vl.export': 'Als CSV-Datei exportieren',
@@ -133,6 +135,8 @@
       'vl.transferText': 'Bring over passwords from Chrome, Edge, Firefox, 1Password or Bitwarden (their CSV export) – or back up your own as a CSV file.',
       'vl.import': 'Import from CSV file',
       'vl.imported': 'Imported: {added} new, {updated} updated, {skipped} skipped',
+      'vl.importFull': '{full} entries did not fit into the vault any more (5000 at most).',
+      'vl.orphaned': 'The vault contains entries encrypted with an earlier vault password. Reset the vault to start over.',
       'vl.importFormat': 'This file lacks the columns for address and password.',
       'vl.importEmpty': 'The file contains no passwords.',
       'vl.export': 'Export as CSV file',
@@ -230,7 +234,7 @@
       if (res.ok) return window.location.reload();
       if (!setup) first.value = '';
       first.focus();
-      return note(error, res.error === 'locked' ? t('vl.wait', { seconds: res.retryInSeconds || 30 }) : res.error === 'weak' ? t('vl.weak') : setup ? t('vl.failed') : t('vl.wrong'));
+      return note(error, res.error === 'locked' ? t('vl.wait', { seconds: res.retryInSeconds || 30 }) : res.error === 'weak' ? t('vl.weak') : res.error === 'orphaned' ? t('vl.orphaned') : setup ? t('vl.failed') : t('vl.wrong'));
     });
 
     card.append(mark, el('h2', 'vl-title', t(setup ? 'vl.setupTitle' : 'vl.lockedTitle')), el('p', 'vl-text', t(setup ? 'vl.setupText' : 'vl.lockedText')), form);
@@ -423,7 +427,12 @@
     });
 
     load();
-    bridge.on('passwords', () => load());
+    // Viele Änderungen kurz hintereinander (z. B. beim Import): nur einmal neu prüfen.
+    let again = 0;
+    bridge.on('passwords', () => {
+      clearTimeout(again);
+      again = setTimeout(load, 400);
+    });
     return card;
   }
 
@@ -445,7 +454,7 @@
       } catch {
         res = { ok: false, error: 'failed' };
       }
-      if (res.ok) return note(message, t('vl.imported', res), false);
+      if (res.ok) return note(message, `${t('vl.imported', res)}${res.full ? ` ${t('vl.importFull', res)}` : ''}`, false);
       if (res.error === 'cancelled') return undefined;
       return note(message, res.error === 'format' ? t('vl.importFormat') : res.error === 'empty' ? t('vl.importEmpty') : t('vl.failed'));
     });

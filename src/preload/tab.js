@@ -153,22 +153,28 @@ function passwordManager() {
     ipcRenderer.send('pw:used', login.username);
   }
 
+  const describe = (el) => `${el.getAttribute('autocomplete') || ''} ${el.name} ${el.id} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''}`;
+  // Das Feld für das bisherige Passwort (beim Ändern) – das darf nie überschrieben werden.
+  const isCurrentPassword = (el) => /current|old|bisherig|aktuell|existing|derzeit|alte?s?[-_ ]?(pass|kenn)/i.test(describe(el));
+
   // Sieht das Feld nach „neues Passwort“ aus (Registrierung, Passwort ändern)?
   function isNewPassword(pass) {
-    if (!pass || pass.type !== 'password') return false;
-    if (/new-password/i.test(pass.autocomplete || pass.getAttribute('autocomplete') || '')) return true;
-    if (/current-password/i.test(pass.getAttribute('autocomplete') || '')) return false;
-    if (/new|neu|confirm|repeat|wiederhol|bestätig|register|signup|sign.?up|create|erstell/i.test(`${pass.name} ${pass.id} ${pass.placeholder || ''}`)) return true;
-    const scope = pass.form || document;
-    return [...scope.querySelectorAll('input[type="password"]')].filter(visible).length >= 2;
+    if (!pass || pass.type !== 'password' || isCurrentPassword(pass)) return false;
+    if (/new-password/i.test(pass.getAttribute('autocomplete') || '')) return true;
+    if (/new|neu|confirm|repeat|wiederhol|bestätig|register|signup|sign.?up|create|erstell/i.test(describe(pass))) return true;
+    // Zwei Passwortfelder im selben Formular (Passwort + Wiederholung) – nur innerhalb eines echten Formulars, sonst
+    // gälte das Anmeldefeld als „neu“, sobald daneben ein Registrierungsformular steht.
+    if (!pass.form) return false;
+    return [...pass.form.querySelectorAll('input[type="password"]')].filter((el) => visible(el) && !isCurrentPassword(el)).length >= 2;
   }
 
-  // Felder für das neue Passwort (samt Wiederholung) im Formular des Feldes.
+  // Felder für das neue Passwort (samt Wiederholung) im Formular des Feldes – nie das Feld mit dem bisherigen.
   function newPasswordFields(pass) {
-    const scope = (pass && pass.form) || document;
-    const all = [...scope.querySelectorAll('input[type="password"]')].filter(visible);
-    const fresh = all.filter((el) => isNewPassword(el) && !/current-password|old|alt|bisher|aktuell/i.test(`${el.getAttribute('autocomplete') || ''} ${el.name} ${el.id}`));
-    return fresh.length ? fresh : pass ? [pass] : all.slice(0, 1);
+    const scope = (pass && pass.form) || null;
+    const all = scope ? [...scope.querySelectorAll('input[type="password"]')].filter(visible) : pass ? [pass] : passwordFields().slice(0, 1);
+    const fresh = all.filter((el) => !isCurrentPassword(el) && isNewPassword(el));
+    if (fresh.length) return fresh;
+    return pass && !isCurrentPassword(pass) ? [pass] : [];
   }
 
   async function fillGenerated(password, anchor) {
@@ -184,6 +190,8 @@ function passwordManager() {
   let menuFor = null;
   let menuSeq = 0;
 
+  let menuShownAt = 0;
+
   function hideMenu() {
     if (menu) menu.remove();
     menu = null;
@@ -192,10 +200,11 @@ function passwordManager() {
   }
 
   function placeMenu() {
-    if (!menu || !menuFor || !menuFor.isConnected) return hideMenu();
+    if (!menu) return undefined; // Menü entsteht gerade (oder gibt es nicht) – nichts abbrechen
+    if (!menuFor || !menuFor.isConnected) return hideMenu();
     const r = menuFor.getBoundingClientRect();
-    menu.style.left = `${Math.max(4, r.left + window.scrollX)}px`;
-    menu.style.top = `${r.bottom + window.scrollY + 4}px`;
+    menu.style.setProperty('left', `${Math.max(4, r.left + window.scrollX)}px`, 'important');
+    menu.style.setProperty('top', `${r.bottom + window.scrollY + 4}px`, 'important');
   }
 
   function row(root, label, sub, onPick, accent) {
@@ -218,6 +227,11 @@ function passwordManager() {
     b.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      // Nur echte Klicks auf ein sichtbares Menü: nicht durch Skripte ausgelöst, nicht unsichtbar gemacht, und nicht
+      // in den ersten Augenblicken (gegen untergeschobene Klicks).
+      if (!e.isTrusted || !menu || Date.now() - menuShownAt < 300) return;
+      const style = getComputedStyle(menu);
+      if (style.visibility !== 'visible' || Number(style.opacity) < 1 || style.display === 'none' || menu.parentNode !== document.documentElement) return;
       onPick();
     });
     root.append(b);
@@ -229,7 +243,8 @@ function passwordManager() {
     const seq = ++menuSeq;
     const status = await ipcRenderer.invoke('pw:status').catch(() => null);
     if (seq !== menuSeq || !status || !status.enabled || document.activeElement !== field) return;
-    const pass = field.type === 'password' ? field : passwordFields().find((el) => !field.form || el.form === field.form) || passwordFields()[0];
+    // Das Passwortfeld zum Benutzerfeld: nur im selben Formular (ohne Formular: das erste auf der Seite).
+    const pass = field.type === 'password' ? field : field.form ? passwordFields().find((el) => el.form === field.form) : passwordFields()[0];
     const offerNew = Boolean(pass && field.type === 'password' && isNewPassword(field));
     const items = [];
     if (status.needsSetup || status.locked) {
@@ -245,7 +260,8 @@ function passwordManager() {
     if (!items.length || document.activeElement !== field) return;
 
     const host = document.createElement('div');
-    host.style.cssText = 'position:absolute;z-index:2147483647;';
+    // !important: Stylesheets der Seite sollen das Menü weder verstecken noch durchsichtig machen können.
+    host.style.cssText = 'all:initial !important;position:absolute !important;z-index:2147483647 !important;display:block !important;opacity:1 !important;visibility:visible !important;pointer-events:auto !important;';
     const root = host.attachShadow({ mode: 'closed' });
     const box = document.createElement('div');
     box.style.cssText = 'font:13px system-ui,"Segoe UI",sans-serif;background:#111613;color:#eef4ef;border:1px solid #29332c;border-radius:10px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45);min-width:220px;max-width:340px';
@@ -259,11 +275,12 @@ function passwordManager() {
           ipcRenderer.send('pw:open-key');
         } else if (kind === 'acc') {
           const login = await ipcRenderer.invoke('pw:fill-id', id).catch(() => null);
-          if (login && pass) fill(login, pass);
-          else if (login) {
-            const user = usernameField(field) || field;
-            setValue(user, login.username);
-          }
+          if (login && pass && field.type === 'password') fill(login, pass);
+          else if (login && pass) {
+            setValue(field, login.username);
+            setValue(pass, login.password);
+            ipcRenderer.send('pw:used', login.username);
+          } else if (login) setValue(field, login.username); // zweistufige Anmeldung: erst nur der Benutzername
         } else if (kind === 'gen') {
           await fillGenerated(sub, field);
         }
@@ -274,6 +291,7 @@ function passwordManager() {
     document.documentElement.append(host);
     menu = host;
     menuFor = field;
+    menuShownAt = Date.now();
     placeMenu();
   }
 
@@ -293,7 +311,11 @@ function passwordManager() {
     else if (menu && e.target !== menuFor) hideMenu();
   }, true);
   document.addEventListener('focusout', (e) => {
-    if (e.target === menuFor) setTimeout(() => document.activeElement !== menuFor && hideMenu(), 120);
+    const left = e.target;
+    if (left !== menuFor) return;
+    setTimeout(() => {
+      if (menuFor === left && document.activeElement !== left) hideMenu();
+    }, 120);
   }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && menu) hideMenu();
