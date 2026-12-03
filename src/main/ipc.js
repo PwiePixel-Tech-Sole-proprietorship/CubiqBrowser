@@ -17,6 +17,7 @@ const adengine = require('./adengine');
 const vpndir = require('./vpndir');
 const partners = require('./partners');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const win = require('./window');
 const engines = require('../shared/engines');
 
@@ -324,6 +325,21 @@ const INTERNAL_PAGES = ['settings', 'history', 'bookmarks', 'downloads', 'passwo
 const pendingLogins = new Map(); // id -> { origin, username, password, winRef }
 let pendingCounter = 0;
 
+// Einstellungen des Passwort-Generators – was übergeben wird, gilt und wird für das nächste Mal gemerkt.
+function generatorOptions(options) {
+  const s = data.getSettings();
+  // Eine bloße Zahl (Bearbeiten-Dialog der Passwort-Seite) ist die Länge – sie gilt nur für dieses eine Passwort.
+  if (typeof options === 'number') return { length: Math.max(8, Math.min(64, Math.round(options) || s.pwGenLength)), digits: s.pwGenDigits, symbols: s.pwGenSymbols };
+  const o = options && typeof options === 'object' ? options : {};
+  const length = Number.isInteger(o.length) && o.length >= 8 && o.length <= 64 ? o.length : s.pwGenLength;
+  const digits = typeof o.digits === 'boolean' ? o.digits : s.pwGenDigits;
+  const symbols = typeof o.symbols === 'boolean' ? o.symbols : s.pwGenSymbols;
+  if (length !== s.pwGenLength) data.setSetting('pwGenLength', length);
+  if (digits !== s.pwGenDigits) data.setSetting('pwGenDigits', digits);
+  if (symbols !== s.pwGenSymbols) data.setSetting('pwGenSymbols', symbols);
+  return { length, digits, symbols };
+}
+
 function passwordContext(event) {
   const entry = win.fromWebContents(event.sender);
   const frame = event.senderFrame;
@@ -548,7 +564,7 @@ const internalApi = {
   'passwords.unlock': (w, password) => passwords.unlock(String(password || '')),
   'passwords.lock': () => passwords.lock(),
   'passwords.setMaster': (w, next, current) => passwords.setMaster(next, current),
-  'passwords.removeMaster': (w, current) => passwords.removeMaster(current),
+  'passwords.removeMaster': () => passwords.removeMaster(), // Tresorpasswort ist Pflicht – liefert immer „required“
   'passwords.reset': () => passwords.reset(),
   'passwords.list': () => passwords.list(),
   'passwords.reveal': (w, id) => passwords.reveal(String(id)),
@@ -563,7 +579,34 @@ const internalApi = {
   'passwords.remove': (w, id) => passwords.remove(String(id)),
   'passwords.never.list': () => passwords.neverList(),
   'passwords.never.remove': (w, origin) => passwords.neverRemove(String(origin)),
-  'passwords.generate': (w, length) => passwords.generate(length),
+  'passwords.generate': (w, options) => passwords.generate(generatorOptions(options)),
+  'passwords.strength': (w, password) => passwords.strength(String(password || '').slice(0, 2000)),
+  // Sicherheits-Check (schwach, mehrfach benutzt, alt) und – nur auf Knopfdruck – die Datenleck-Prüfung
+  'passwords.health': () => passwords.health(),
+  'passwords.breaches': () => passwords.breaches((url) => sessions.fetchText(url, { timeout: 15000, max: 2 * 1024 * 1024 })),
+  // Einlesen aus anderen Programmen (CSV) und Ausfuhr (CSV, nur nach erneuter Eingabe des Tresorpassworts)
+  'passwords.import': async (w) => {
+    if (passwords.isLocked()) return { ok: false, error: 'locked' };
+    const res = await dialog.showOpenDialog(w.win, { properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv', 'txt'] }] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: 'cancelled' };
+    const stat = await fs.promises.stat(res.filePaths[0]);
+    if (stat.size > 20 * 1024 * 1024) return { ok: false, error: 'too-large' };
+    try {
+      return { ok: true, ...passwords.importCsv(await fs.promises.readFile(res.filePaths[0], 'utf8')) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+  'passwords.export': async (w, password) => {
+    const check = passwords.confirmPassword(String(password || ''));
+    if (!check.ok) return check;
+    if (passwords.isLocked()) return { ok: false, error: 'locked' };
+    const res = await dialog.showSaveDialog(w.win, { defaultPath: `cubiq-passwoerter-${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (res.canceled || !res.filePath) return { ok: false, error: 'cancelled' };
+    const out = passwords.exportCsv();
+    await fs.promises.writeFile(res.filePath, out.text, { mode: 0o600 });
+    return { ok: true, count: out.count };
+  },
   // 2-Faktor: aktueller Code { code, remaining, period }, von Hand setzen (Geheimnis oder otpauth://-Adresse), entfernen
   'passwords.totp.code': (w, id) => passwords.totpCode(String(id)),
   'passwords.totp.set': (w, id, text) => passwords.totpSet(String(id), String(text || '')),
@@ -729,10 +772,40 @@ function registerShieldChannels() {
 }
 
 function registerPasswordChannels() {
+  // Für das automatische Ausfüllen beim Laden: nur bei offenem Tresor und eingeschaltetem Ausfüllen.
   ipcMain.handle('pw:query', (event) => {
     const ctx = passwordContext(event);
     if (!ctx || !data.getSettings().passwordAutofill) return [];
     return passwords.loginsFor(ctx.origin).map(({ username, password }) => ({ username, password }));
+  });
+  // Für das kleine Menü am Anmeldefeld: Zustand des Tresors und die Konten der Seite – ohne Passwörter.
+  ipcMain.handle('pw:status', (event) => {
+    const ctx = passwordContext(event);
+    if (!ctx) return null;
+    const info = passwords.siteInfo(ctx.origin);
+    return {
+      locked: info.locked,
+      needsSetup: info.needsSetup,
+      count: info.count,
+      enabled: data.getSettings().passwordAutofill,
+      accounts: info.locked ? [] : info.logins.filter((l) => l.hasPassword).map((l) => ({ id: l.id, username: l.username })),
+    };
+  });
+  // Ein bestimmtes Konto ausfüllen (aus dem Menü am Feld): nur Einträge genau dieser Seite.
+  ipcMain.handle('pw:fill-id', (event, id) => {
+    const ctx = passwordContext(event);
+    if (!ctx) return null;
+    const login = passwords.loginsFor(ctx.origin).find((l) => l.id === String(id));
+    if (!login) return null;
+    passwords.touch(ctx.origin, login.username);
+    return { username: login.username, password: login.password };
+  });
+  // Sicheres Passwort für ein Registrierungs-/Änderungsformular vorschlagen.
+  ipcMain.handle('pw:generate', (event) => (passwordContext(event) ? passwords.generate(generatorOptions()) : ''));
+  // Gesperrter Tresor: Klick im Menü am Feld öffnet das Schlüssel-Menü der Adressleiste.
+  ipcMain.on('pw:open-key', (event) => {
+    const ctx = passwordContext(event);
+    if (ctx && ctx.entry.win.activeTab() === ctx.entry.tab) ctx.entry.win.send('open-key');
   });
   ipcMain.handle('pw:totp', (event) => {
     const ctx = passwordContext(event);
@@ -818,6 +891,21 @@ function register() {
     return { origin, host: origin.replace(/^https?:\/\//, ''), ...passwords.siteInfo(origin) };
   });
   handle('pw:unlock', (w, password) => passwords.unlock(String(password || '')));
+  // Erstes Mal: Tresorpasswort festlegen (ändern geht nur auf der Passwort-Seite mit dem alten Passwort).
+  handle('pw:setup', (w, password) => (passwords.needsSetup() ? passwords.setMaster(String(password || '')) : { ok: false, error: 'exists' }));
+  handle('pw:generator', (w, options) => {
+    const password = passwords.generate(generatorOptions(options));
+    return { password, strength: passwords.strength(password), options: generatorOptions() };
+  });
+  handle('pw:search', (w, query) => passwords.search(String(query || '')));
+  // Erzeugtes Passwort in die Seite eintragen (Felder für ein neues Passwort bzw. das gerade benutzte Passwortfeld).
+  on('pw:fill-generated', (w, password) => {
+    const tab = w.activeTab();
+    const value = String(password || '');
+    if (!tab || !activeOrigin(w) || !value || value.length > 64) return;
+    tab.view.webContents.send('pw:fill-new', value);
+    tab.view.webContents.focus();
+  });
   on('pw:lock', () => passwords.lock());
   // Ausfüllen auf Wunsch: Die Anmeldedaten gehen nur an den Tab, dessen Seite zum Eintrag gehört.
   on('pw:fill', (w, id) => {
@@ -828,15 +916,14 @@ function register() {
     tab.view.webContents.send('pw:fill-now', { username: login.username, password: login.password });
     tab.view.webContents.focus();
   });
+  // Erzeugtes Passwort kopieren – auch das verschwindet nach 30 Sekunden wieder aus der Zwischenablage.
+  on('pw:copy-generated', (w, password) => {
+    const value = String(password || '');
+    if (value && value.length <= 64) passwords.copyText(value);
+  });
+  // Kopieren aus dem Schlüssel-Menü (Konten der Seite oder Suchergebnis): Benutzername, Passwort oder 2-Faktor-Code.
   on('pw:copy', (w, id, kind) => {
-    const origin = activeOrigin(w);
-    if (!origin || !passwords.siteInfo(origin).logins.some((l) => l.id === String(id))) return;
-    if (kind === 'totp') {
-      const now = passwords.totpCode(String(id));
-      if (now) require('electron').clipboard.writeText(now.code);
-    } else {
-      passwords.copy(String(id));
-    }
+    passwords.copyField(String(id), kind === 'username' ? 'username' : kind === 'totp' ? 'totp' : 'password');
   });
 
   // Übersetzen: lädt die Seite über Google Übersetzer bzw. wieder das Original.
@@ -882,6 +969,8 @@ function register() {
     const wc = tab && tab.view.webContents;
     const origin = wc && !wc.isDestroyed() ? passwords.originOf(wc.getURL()) : '';
     if (!origin) return { ok: false, error: 'bad-page' };
+    // Gespeichert wird im Tresor – also erst entsperren bzw. einrichten (die Oberfläche fragt dann nach).
+    if (passwords.isLocked()) return { ok: false, error: passwords.needsSetup() ? 'setup' : 'locked' };
     let text = '';
     try {
       // Manche Seiten bieten die Einrichtung auch als Link an – der ist zuverlässiger als das Bild.
